@@ -6241,6 +6241,9 @@ paint_flush_deferred(gfx_t *cr, GPtrArray *list, const char *highlight)
         gfx_user_to_device(cr, &cur_x, &cur_y);
         double dx = cap->dev_x - cur_x;
         double dy = cap->dev_y - cur_y;
+        /* The captured origin is in device pixels; the translation below is
+         * in user units, which differ at any scale but 1. */
+        gfx_device_to_user_distance(cr, &dx, &dy);
         if (isnan(dx) || isnan(dy)) dx = dy = 0;
         gfx_save(cr);
         if (dx != 0 || dy != 0) gfx_translate(cr, dx, dy);

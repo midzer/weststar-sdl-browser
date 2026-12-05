@@ -21,6 +21,10 @@ Weststar SDL Browser 1.0.1:
 * `getUserMedia()` lists the cameras on Linux again (V4L2) after its
   permission prompt. As in Northstar, the video track carries no
   pictures.
+* Positioned boxes inside a scrolled box are painted where they belong
+  on displays scaled above 100%. They were drawn too high by the scroll
+  offset times the scale beyond 1, and their text was clipped away: the
+  buttons of YouTube's cookie dialog could not be seen or reached.
 * Pointer lock: `requestPointerLock()` now takes the mouse. The cursor
   is hidden, `mousemove` and `pointermove` carry the mouse's own motion
   in `movementX`/`movementY` however far it goes, and Escape or leaving
