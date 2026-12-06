@@ -2422,6 +2422,8 @@ static int
 attr_range_to_pos (const char *text, int length, int offset, unsigned start, unsigned end,
                    int log_attrs_len, int *start_pos, int *end_pos)
 {
+  if ((long) start >= (long) offset + length || (long) end <= (long) offset)
+    return FALSE;
   if ((int) start < offset || start == (unsigned) -1)
     *start_pos = 0;
   else
@@ -2456,8 +2458,9 @@ nt_attr_break (const char *text, int length, const NsPangoAttrList *attrs, int o
 
       if (a->base.type == NT_ATTR_INSERT_HYPHENS && a->v.i == 0)
         {
-          attr_range_to_pos (text, length, offset, a->base.start_index, a->base.end_index,
-                             log_attrs_len, &start_pos, &end_pos);
+          if (!attr_range_to_pos (text, length, offset, a->base.start_index, a->base.end_index,
+                                  log_attrs_len, &start_pos, &end_pos))
+            continue;
           for (pos = start_pos + 1; pos < end_pos && pos < log_attrs_len; pos++)
             if (!log_attrs[pos].break_removes_preceding)
               {
@@ -2473,8 +2476,9 @@ nt_attr_break (const char *text, int length, const NsPangoAttrList *attrs, int o
 
       if (a->base.type == NT_ATTR_ALLOW_BREAKS && a->v.i == 0)
         {
-          attr_range_to_pos (text, length, offset, a->base.start_index, a->base.end_index,
-                             log_attrs_len, &start_pos, &end_pos);
+          if (!attr_range_to_pos (text, length, offset, a->base.start_index, a->base.end_index,
+                                  log_attrs_len, &start_pos, &end_pos))
+            continue;
           for (pos = start_pos + 1; pos < end_pos && pos < log_attrs_len; pos++)
             {
               log_attrs[pos].is_char_break = FALSE;
