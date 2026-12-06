@@ -23,3 +23,8 @@ operand stack inside a nested block: 50
 a trap is not caught by catch_all: threw RuntimeError
 locals set before the throw: 5
 instance still works after an uncaught exception: 42
+rethrow of a 16-cell payload: 11111111
+rethrow of a small payload leaves the outer record alone: 5
+rethrow of an exception without payload: 77
+rethrown exception without payload leaves wasm with its tag: true is=true
+rethrow of a JS error in a module without tags: true
