@@ -521,12 +521,6 @@ ns_loop_invoke_full(NsLoop *loop, int priority, NsSourceFunc fn, void *data,
     ns_mutex_unlock(&loop->lock);
 }
 
-void
-ns_loop_invoke(NsLoop *loop, NsSourceFunc fn, void *data)
-{
-    ns_loop_invoke_full(loop, NS_PRIORITY_DEFAULT, fn, data, NULL);
-}
-
 /* ---- Checking and dispatching ---- */
 
 /* A growable array of sources, on the stack while small. */
@@ -783,12 +777,6 @@ ns_main_loop_quit(NsMainLoop *ml)
     if (!ml) return;
     SDL_SetAtomicInt(&ml->running, 0);
     ns_loop_wakeup(ml->loop);
-}
-
-bool
-ns_main_loop_is_running(NsMainLoop *ml)
-{
-    return ml && SDL_GetAtomicInt(&ml->running);
 }
 
 NsLoop *

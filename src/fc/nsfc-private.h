@@ -69,20 +69,6 @@ struct _FcCharSet {
     Uint32      (*pages)[8];
 };
 
-struct _FcStrSet {
-    int    n, cap;
-    char **strs;
-};
-
-struct _FcStrList {
-    FcStrSet *set;
-    int       pos;
-};
-
-struct _FcLangSet {
-    FcStrSet langs;
-};
-
 struct _FcConfig {
     SDL_AtomicInt ref;
     FcFontSet    *sets[2];
@@ -96,7 +82,6 @@ bool nsfc_value_copy(NsFcValue *dst, const NsFcValue *src);
 void nsfc_value_clear(NsFcValue *v);
 int  nsfc_family_cmp(const char *a, const char *b);
 void nsfc_charset_set_constant(FcCharSet *fcs);
-bool nsfc_str_set_add(FcStrSet *set, const char *s);
 
 /* nsfc-bundled.c: the fonts compiled into the browser, ending with an
  * entry without a name, which is all there is without -Dbundled_fonts. */

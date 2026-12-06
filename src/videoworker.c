@@ -291,25 +291,6 @@ ns_video_worker_counts(ns_video_worker *worker, guint *presented,
     ns_mutex_unlock(&worker->lock);
 }
 
-/* Returns the number of decoded pictures and the newest pts among them. */
-guint
-ns_video_worker_ready(ns_video_worker *worker, double *newest_pts)
-{
-    if (newest_pts) *newest_pts = -1.0;
-    if (!worker) return 0;
-    ns_mutex_lock(&worker->lock);
-    guint n = 0;
-    for (guint i = 0; i < worker->pictures->len; i++) {
-        const worker_picture *p =
-            &g_array_index(worker->pictures, worker_picture, i);
-        if (!p->texture) continue;
-        n++;
-        if (newest_pts && p->pts > *newest_pts) *newest_pts = p->pts;
-    }
-    ns_mutex_unlock(&worker->lock);
-    return n;
-}
-
 /* Takes the newest picture at or before pts, dropping older ones; caller owns texture. */
 ns_texture *
 ns_video_worker_take(ns_video_worker *worker, double pts, double *taken_pts)

@@ -138,20 +138,6 @@ nt_glyph_string_set_size (NtGlyphString *gs, int n)
   gs->num_glyphs = n;
 }
 
-NtGlyphString *
-nt_glyph_string_copy (const NtGlyphString *gs)
-{
-  NtGlyphString *c = nt_glyph_string_new ();
-
-  nt_glyph_string_set_size (c, gs->num_glyphs);
-  if (gs->num_glyphs)
-    {
-      memcpy (c->glyphs, gs->glyphs, (size_t) gs->num_glyphs * sizeof *gs->glyphs);
-      memcpy (c->log_clusters, gs->log_clusters, (size_t) gs->num_glyphs * sizeof (int));
-    }
-  return c;
-}
-
 int
 nt_glyph_string_get_width (const NtGlyphString *gs)
 {

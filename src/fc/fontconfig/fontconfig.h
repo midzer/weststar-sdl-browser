@@ -136,10 +136,7 @@ typedef enum _FcResult {
 
 typedef struct _FcPattern FcPattern;
 typedef struct _FcCharSet FcCharSet;
-typedef struct _FcLangSet FcLangSet;
 typedef struct _FcConfig  FcConfig;
-typedef struct _FcStrSet  FcStrSet;
-typedef struct _FcStrList FcStrList;
 typedef struct _FcBlanks  FcBlanks;
 
 typedef struct _FcFontSet {
@@ -196,7 +193,6 @@ FcResult   FcPatternGetString(const FcPattern *p, const char *object, int n, FcC
 FcResult   FcPatternGetBool(const FcPattern *p, const char *object, int n, FcBool *b);
 FcResult   FcPatternGetMatrix(const FcPattern *p, const char *object, int n, FcMatrix **m);
 FcResult   FcPatternGetCharSet(const FcPattern *p, const char *object, int n, FcCharSet **c);
-FcResult   FcPatternGetLangSet(const FcPattern *p, const char *object, int n, FcLangSet **ls);
 /* object, FcType, value, … ending with a NULL object. */
 FcPattern *FcPatternBuild(FcPattern *p, ...);
 
@@ -218,8 +214,6 @@ FcPattern *FcFontMatch(FcConfig *config, FcPattern *p, FcResult *result);
 FcFontSet *FcFontSetSort(FcConfig *config, FcFontSet **sets, int nsets,
                          FcPattern *p, FcBool trim, FcCharSet **csp,
                          FcResult *result);
-FcFontSet *FcFontSort(FcConfig *config, FcPattern *p, FcBool trim,
-                      FcCharSet **csp, FcResult *result);
 FcPattern *FcFontRenderPrepare(FcConfig *config, FcPattern *pat, FcPattern *font);
 
 /* Character sets. */
@@ -231,15 +225,6 @@ FcBool     FcCharSetDelChar(FcCharSet *fcs, FcChar32 ucs4);
 FcBool     FcCharSetHasChar(const FcCharSet *fcs, FcChar32 ucs4);
 FcBool     FcCharSetMerge(FcCharSet *a, const FcCharSet *b, FcBool *changed);
 FcChar32   FcCharSetCount(const FcCharSet *a);
-
-/* Language sets and string lists. nsfc records no languages for a font, so
- * a font's pattern has no FC_LANG; these exist for the callers. */
-FcStrSet  *FcLangSetGetLangs(const FcLangSet *ls);
-void       FcStrSetDestroy(FcStrSet *set);
-FcStrList *FcStrListCreate(FcStrSet *set);
-void       FcStrListFirst(FcStrList *list);
-FcChar8   *FcStrListNext(FcStrList *list);
-void       FcStrListDone(FcStrList *list);
 
 void   FcMatrixMultiply(FcMatrix *result, const FcMatrix *a, const FcMatrix *b);
 double FcWeightFromOpenTypeDouble(double ot_weight);

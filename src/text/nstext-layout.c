@@ -284,12 +284,6 @@ ns_pango_layout_set_text (NsPangoLayout *layout, const char *text, int length)
   layout_changed (layout);
 }
 
-const char *
-ns_pango_layout_get_text (NsPangoLayout *layout)
-{
-  return layout->text;
-}
-
 void
 ns_pango_layout_set_attributes (NsPangoLayout *layout, NsPangoAttrList *attrs)
 {

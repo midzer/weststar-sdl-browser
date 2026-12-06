@@ -128,12 +128,6 @@ gfx_pattern_destroy(gfx_pattern_t *p)
     free(p);
 }
 
-gfx_status_t
-gfx_pattern_status(const gfx_pattern_t *p)
-{
-    return p ? p->status : GFX_STATUS_NO_MEMORY;
-}
-
 void
 gfx_pattern_add_color_stop_rgba(gfx_pattern_t *p, double offset, double r,
                                 double g, double b, double a)
@@ -176,25 +170,10 @@ gfx_pattern_set_matrix(gfx_pattern_t *p, const gfx_matrix_t *m)
 }
 
 void
-gfx_pattern_get_matrix(const gfx_pattern_t *p, gfx_matrix_t *m)
-{
-    if (p)
-        *m = p->matrix;
-    else
-        gfx_matrix_init_identity(m);
-}
-
-void
 gfx_pattern_set_extend(gfx_pattern_t *p, gfx_extend_t extend)
 {
     if (p && p->ref > 0)
         p->extend = extend;
-}
-
-gfx_extend_t
-gfx_pattern_get_extend(const gfx_pattern_t *p)
-{
-    return p ? p->extend : GFX_EXTEND_NONE;
 }
 
 void
@@ -202,12 +181,6 @@ gfx_pattern_set_filter(gfx_pattern_t *p, gfx_filter_t filter)
 {
     if (p && p->ref > 0)
         p->filter = filter;
-}
-
-gfx_filter_t
-gfx_pattern_get_filter(const gfx_pattern_t *p)
-{
-    return p ? p->filter : GFX_FILTER_GOOD;
 }
 
 gfx_bool_t
@@ -221,12 +194,6 @@ gfx_pattern_get_rgba(const gfx_pattern_t *p, double *r, double *g, double *b,
     if (b) *b = p->b;
     if (a) *a = p->a;
     return 1;
-}
-
-gfx_surface_t *
-gfx_pattern_get_surface(const gfx_pattern_t *p)
-{
-    return p && p->type == GFX_PATTERN_SURFACE ? p->surface : NULL;
 }
 
 /* ---- mesh patches ------------------------------------------------------ */
@@ -272,14 +239,6 @@ gfx_mesh_pattern_line_to(gfx_pattern_t *p, double x, double y)
 }
 
 void
-gfx_mesh_pattern_curve_to(gfx_pattern_t *p, double x1, double y1, double x2,
-                          double y2, double x3, double y3)
-{
-    (void)x1; (void)y1; (void)x2; (void)y2;
-    gfx_mesh_pattern_line_to(p, x3, y3);
-}
-
-void
 gfx_mesh_pattern_set_corner_color_rgba(gfx_pattern_t *p, unsigned int corner,
                                        double r, double g, double b, double a)
 {
@@ -292,13 +251,6 @@ gfx_mesh_pattern_set_corner_color_rgba(gfx_pattern_t *p, unsigned int corner,
     pt->c[corner][2] = gfx_clampd(b, 0, 1) * a;
     pt->c[corner][3] = a;
     pt->color_set[corner] = 1;
-}
-
-void
-gfx_mesh_pattern_set_corner_color_rgb(gfx_pattern_t *p, unsigned int corner,
-                                      double r, double g, double b)
-{
-    gfx_mesh_pattern_set_corner_color_rgba(p, corner, r, g, b, 1);
 }
 
 void

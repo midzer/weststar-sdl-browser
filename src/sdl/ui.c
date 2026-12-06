@@ -62,12 +62,6 @@ ns_ui_set_dark(gboolean dark)
     g_theme = dark ? &k_dark : &k_light;
 }
 
-void
-ns_ui_set_source(gfx_t *g, NsColor c)
-{
-    gfx_set_source_rgba(g, c.r, c.g, c.b, c.a);
-}
-
 /* A layout of chrome text, laid out for g's scale (or 1:1 when g is NULL,
  * for measuring outside of drawing). */
 static NsPangoLayout *

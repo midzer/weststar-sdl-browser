@@ -43,7 +43,6 @@ void     ns_video_layer_set_clock(ns_video_layer *layer,
                                   const ns_video_clock *clock);
 
 gboolean     ns_video_layer_present(ns_video_layer *layer, double t);
-gboolean     ns_video_layer_present_now(ns_video_layer *layer, gint64 now_us);
 ns_texture  *ns_video_layer_texture(ns_video_layer *layer, double *shown_pts);
 double       ns_video_layer_shown_pts(ns_video_layer *layer);
 

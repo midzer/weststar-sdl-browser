@@ -30,27 +30,6 @@ gfx_pathbuf_clear(gfx_pathbuf *p)
     p->has_current = p->has_move = p->need_move = p->tail_is_move = 0;
 }
 
-int
-gfx_pathbuf_copy(gfx_pathbuf *dst, const gfx_pathbuf *src)
-{
-    gfx_pathbuf_clear(dst);
-    for (size_t i = 0; i < src->data.len; i++) {
-        gfx_path_data_t *d = gfx_vec_push(&dst->data);
-        if (!d)
-            return 0;
-        *d = GFX_VEC_AT(&src->data, gfx_path_data_t, i);
-    }
-    dst->has_current = src->has_current;
-    dst->cur_x = src->cur_x;
-    dst->cur_y = src->cur_y;
-    dst->has_move = src->has_move;
-    dst->move_x = src->move_x;
-    dst->move_y = src->move_y;
-    dst->need_move = src->need_move;
-    dst->tail_is_move = src->tail_is_move;
-    return 1;
-}
-
 static void
 push_op(gfx_pathbuf *p, gfx_path_data_type_t type, const double *xy, int n)
 {

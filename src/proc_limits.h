@@ -11,7 +11,6 @@
 #define NS_PROC_MAX_HEIGHT       3456
 #define NS_PROC_MAX_JS_REDIRECTS 20
 #define NS_PROC_SETTLE_MS        400
-#define NS_PROC_CONSOLE_POLL_MS  250
 
 #define NS_PROC_ZOOM_MIN  0.25
 #define NS_PROC_ZOOM_MAX  5.0

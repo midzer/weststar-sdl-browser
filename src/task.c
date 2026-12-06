@@ -86,12 +86,6 @@ ns_task_get_source_tag(NsTask *task)
     return task->source_tag;
 }
 
-NsCancellable *
-ns_task_get_cancellable(NsTask *task)
-{
-    return task->cancellable;
-}
-
 static int
 task_deliver_cb(gpointer data)
 {
@@ -196,11 +190,4 @@ ns_task_propagate_pointer(NsTask *task, GError **error)
     if (task_propagate_error(task, error)) return NULL;
     task->result_taken = TRUE;
     return task->result;
-}
-
-gboolean
-ns_task_propagate_boolean(NsTask *task, GError **error)
-{
-    if (task_propagate_error(task, error)) return FALSE;
-    return task->result_boolean;
 }

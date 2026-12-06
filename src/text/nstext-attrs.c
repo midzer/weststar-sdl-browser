@@ -73,12 +73,6 @@ ns_pango_font_description_set_family_static (NsPangoFontDescription *desc, const
   ns_pango_font_description_set_family (desc, family);
 }
 
-const char *
-ns_pango_font_description_get_family (const NsPangoFontDescription *desc)
-{
-  return desc->family;
-}
-
 void
 ns_pango_font_description_set_style (NsPangoFontDescription *desc, NsPangoStyle style)
 {
@@ -121,12 +115,6 @@ ns_pango_font_description_set_size (NsPangoFontDescription *desc, int size)
   desc->size = size;
   desc->size_is_absolute = FALSE;
   desc->mask |= NT_DESC_SIZE;
-}
-
-int
-ns_pango_font_description_get_size (const NsPangoFontDescription *desc)
-{
-  return desc->size;
 }
 
 void
@@ -453,21 +441,6 @@ ns_pango_font_description_from_string (const char *str)
   return desc;
 }
 
-uint32_t
-nt_font_description_hash (const NsPangoFontDescription *d)
-{
-  uint32_t h = 0;
-  int v[6] = { d->style, d->variant, d->weight, d->stretch, d->size,
-               d->size_is_absolute };
-
-  h = nt_hash_bytes (v, sizeof v, h);
-  if (d->family)
-    h = nt_hash_bytes (d->family, strlen (d->family), h);
-  if (d->variations)
-    h = nt_hash_bytes (d->variations, strlen (d->variations), h);
-  return h;
-}
-
 /* ---- attributes -------------------------------------------------------- */
 
 static NtAttr *
@@ -783,17 +756,6 @@ int
 nt_attr_iter_next (NtAttrIter *it)
 {
   return iter_advance (it);
-}
-
-NtAttr *
-nt_attr_iter_get (NtAttrIter *it, NtAttrType type)
-{
-  int i;
-
-  for (i = it->n_open - 1; i >= 0; i--)
-    if (it->open[i]->base.type == (int) type)
-      return it->open[i];
-  return NULL;
 }
 
 void

@@ -198,14 +198,6 @@ gfx_create(gfx_surface_t *target)
     return g;
 }
 
-gfx_t *
-gfx_reference(gfx_t *g)
-{
-    if (g && g->ref > 0)
-        g->ref++;
-    return g;
-}
-
 void
 gfx_destroy(gfx_t *g)
 {
@@ -439,7 +431,6 @@ gfx_set_tolerance(gfx_t *g, double tolerance)
 }
 
 void gfx_set_antialias(gfx_t *g, gfx_antialias_t aa) { if (usable(g)) g->gs->aa = aa; }
-gfx_antialias_t gfx_get_antialias(const gfx_t *g) { return g && g->gs ? g->gs->aa : GFX_ANTIALIAS_DEFAULT; }
 void gfx_set_fill_rule(gfx_t *g, gfx_fill_rule_t r) { if (usable(g)) g->gs->fill_rule = r; }
 gfx_fill_rule_t gfx_get_fill_rule(const gfx_t *g) { return g && g->gs ? g->gs->fill_rule : GFX_FILL_RULE_WINDING; }
 
@@ -450,11 +441,8 @@ gfx_set_line_width(gfx_t *g, double width)
         g->gs->line_width = width < 0 ? 0 : width;
 }
 
-double gfx_get_line_width(const gfx_t *g) { return g && g->gs ? g->gs->line_width : 2.0; }
 void gfx_set_line_cap(gfx_t *g, gfx_line_cap_t cap) { if (usable(g)) g->gs->cap = cap; }
-gfx_line_cap_t gfx_get_line_cap(const gfx_t *g) { return g && g->gs ? g->gs->cap : GFX_LINE_CAP_BUTT; }
 void gfx_set_line_join(gfx_t *g, gfx_line_join_t join) { if (usable(g)) g->gs->join = join; }
-gfx_line_join_t gfx_get_line_join(const gfx_t *g) { return g && g->gs ? g->gs->join : GFX_LINE_JOIN_MITER; }
 void gfx_set_miter_limit(gfx_t *g, double limit) { if (usable(g)) g->gs->miter_limit = limit; }
 
 void
@@ -1429,20 +1417,6 @@ gfx_fill_extents(gfx_t *g, double *x1, double *y1, double *x2, double *y2)
     gfx_polygon poly;
     gfx_polygon_init(&poly);
     fill_polygon(g, &poly);
-    polygon_extents(g, &poly, x1, y1, x2, y2);
-    gfx_polygon_free(&poly);
-}
-
-void
-gfx_stroke_extents(gfx_t *g, double *x1, double *y1, double *x2, double *y2)
-{
-    if (!g || g->ref <= 0 || !g->gs) {
-        put_extents(x1, y1, x2, y2, 0, 0, 0, 0);
-        return;
-    }
-    gfx_polygon poly;
-    gfx_polygon_init(&poly);
-    stroke_polygon(g, &poly);
     polygon_extents(g, &poly, x1, y1, x2, y2);
     gfx_polygon_free(&poly);
 }

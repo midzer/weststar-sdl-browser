@@ -1630,7 +1630,6 @@ ns_page_view_stop(NsPageView *v)
 
 const char *ns_page_view_url(NsPageView *v) { return v->current_url; }
 const char *ns_page_view_title(NsPageView *v) { return v->current_title; }
-gboolean ns_page_view_is_loading(NsPageView *v) { return v->loading; }
 int ns_page_view_security(NsPageView *v) { return v ? v->security : 0; }
 
 /* ---- zoom -------------------------------------------------------------- */

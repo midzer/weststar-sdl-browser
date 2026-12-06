@@ -72,7 +72,6 @@ const char *nt_utf8_prev_char         (const char *p);
 int         nt_utf8_strlen            (const char *p, int max_bytes);
 const char *nt_utf8_offset_to_pointer (const char *s, int offset);
 int         nt_utf8_pointer_to_offset (const char *s, const char *p);
-int         nt_unichar_to_utf8        (nt_unichar c, char *out);
 /* Copies valid UTF-8 with bad bytes replaced by U+FFFD. */
 char       *nt_utf8_make_valid        (const char *s, int len, int *out_len);
 
@@ -80,11 +79,7 @@ char       *nt_utf8_make_valid        (const char *s, int len, int *out_len);
  * same enumeration. */
 hb_unicode_general_category_t nt_unichar_type (nt_unichar c);
 hb_script_t nt_unichar_script (nt_unichar c);
-int         nt_unichar_combining_class (nt_unichar c);
 nt_unichar  nt_unichar_tolower (nt_unichar c);
-nt_unichar  nt_unichar_toupper (nt_unichar c);
-nt_unichar  nt_unichar_mirror  (nt_unichar c);
-int         nt_unichar_isspace (nt_unichar c);
 int         nt_unichar_iswide  (nt_unichar c);
 int         nt_unichar_iszerowidth (nt_unichar c);
 int         nt_unichar_isalnum (nt_unichar c);
@@ -114,13 +109,6 @@ typedef enum
 NtBreakType nt_unichar_break_type (nt_unichar c);
 
 int nt_is_emoji_extended_pictographic (nt_unichar c);
-int nt_is_emoji (nt_unichar c);
-int nt_is_emoji_presentation (nt_unichar c);
-int nt_is_emoji_modifier (nt_unichar c);
-int nt_is_emoji_modifier_base (nt_unichar c);
-int nt_is_regional_indicator (nt_unichar c);
-int nt_is_emoji_keycap_base (nt_unichar c);
-int nt_is_default_ignorable (nt_unichar c);
 
 /* ---- languages --------------------------------------------------------- */
 
@@ -215,8 +203,6 @@ typedef struct
 void    nt_attr_iter_init    (NtAttrIter *it, const NsPangoAttrList *list);
 void    nt_attr_iter_destroy (NtAttrIter *it);
 int     nt_attr_iter_next    (NtAttrIter *it);
-/* The last opened (innermost) attribute of a type, or NULL. */
-NtAttr *nt_attr_iter_get     (NtAttrIter *it, NtAttrType type);
 /* Merges the font attributes into desc (which it owns), as Pango's
  * get_font: the language is returned separately. */
 void    nt_attr_iter_get_font (NtAttrIter *it, NsPangoFontDescription *desc,
@@ -254,7 +240,6 @@ void nt_font_description_merge (NsPangoFontDescription *desc,
                                 int replace_existing);
 int  nt_font_description_equal (const NsPangoFontDescription *a,
                                 const NsPangoFontDescription *b);
-uint32_t nt_font_description_hash (const NsPangoFontDescription *d);
 
 /* ---- tabs -------------------------------------------------------------- */
 
@@ -351,7 +336,6 @@ int     nt_font_has_char (NtFont *font, nt_unichar wc);
 void    nt_font_get_glyph_extents (NtFont *font, uint32_t glyph,
                                    NsPangoRectangle *ink, NsPangoRectangle *logical);
 NsPangoFontMetrics *nt_font_get_metrics (NtFont *font);
-double  nt_font_get_size (NtFont *font);
 
 /* Fontsets: the fonts FcFontSort orders for a description and language. */
 NtFontset *nt_font_map_load_fontset (NsPangoFontMap *fontmap,
@@ -460,7 +444,6 @@ typedef struct
 NtGlyphString *nt_glyph_string_new  (void);
 void           nt_glyph_string_free (NtGlyphString *gs);
 void           nt_glyph_string_set_size (NtGlyphString *gs, int n);
-NtGlyphString *nt_glyph_string_copy (const NtGlyphString *gs);
 int            nt_glyph_string_get_width (const NtGlyphString *gs);
 void           nt_glyph_string_extents (const NtGlyphString *gs, NtFont *font,
                                         NsPangoRectangle *ink, NsPangoRectangle *logical);
