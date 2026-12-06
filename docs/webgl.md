@@ -151,7 +151,10 @@ can honour them (desktop GL always can).
   internal format are mapped to the matching sized format (`RGBA32F`,
   `RGBA16F`, `DEPTH_COMPONENT16/24`, `DEPTH24_STENCIL8`) and `HALF_FLOAT_OES`
   to `HALF_FLOAT`.
-- WebGL 2 only: `EXT_color_buffer_float`.
+- WebGL 2 only: `EXT_color_buffer_float`, and `EXT_texture_norm16` (the
+  16-bit normalized formats `R16`, `RG16`, `RGB16`, `RGBA16` and their
+  `SNORM` forms, for `texImage` and `texStorage`; desktop GL, or a GLES
+  driver with the extension).
 - Compressed textures, each offered when the driver can decode the format:
   `WEBGL_compressed_texture_s3tc`, `WEBGL_compressed_texture_s3tc_srgb`,
   `EXT_texture_compression_rgtc`, `EXT_texture_compression_bptc`,
@@ -160,7 +163,9 @@ can honour them (desktop GL always can).
   format and dimensions require (or read from a bound unpack buffer in
   WebGL 2), and `COMPRESSED_TEXTURE_FORMATS` lists the formats of the enabled
   extensions.
-- Both: `EXT_color_buffer_half_float`, `EXT_float_blend`,
+- Both: `EXT_clip_control` (`clipControlEXT(origin, depth)`, where the
+  driver has OpenGL 4.5 or `ARB`/`EXT_clip_control`; three.js uses it for
+  its reversed depth buffer), `EXT_color_buffer_half_float`, `EXT_float_blend`,
   `OES_texture_float_linear`, `EXT_texture_filter_anisotropic`,
   `KHR_parallel_shader_compile` (compilation is synchronous, so
   `COMPLETION_STATUS_KHR` is always true), `WEBGL_debug_renderer_info` and
@@ -193,7 +198,8 @@ The rest is shared with Nordstjernen Sol:
 - **Shader validation ahead of the driver.** `shaderSource()` never hands
   page GLSL to the GPU driver unchecked. `src/glsl_validate.c` first applies
   the WebGL source rules — the GLSL ES source character set (other bytes
-  only inside comments), identifiers of at most 256 characters, no
+  only inside comments, and printable ASCII in the message of `#error`,
+  which shaders in the wild put in quotes), identifiers of at most 256 characters, no
   `webgl_`/`_webgl_` names, a nesting cap, only the standard preprocessor
   directives, `#version 100` (or `300 es` on a WebGL 2 context) and only the
   `#extension` names WebGL exposes — then parses and links the shader with

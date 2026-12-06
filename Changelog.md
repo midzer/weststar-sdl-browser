@@ -9,6 +9,14 @@ Weststar SDL Browser 1.0.1:
   shader checked by glslang before the driver sees it. Built where
   libepoxy and glslang are installed (`-Dwebgl`); *Enable WebGL* on
   `about:settings` and `NS_NO_WEBGL=1` turn it off. See docs/webgl.md.
+* WebGL, tested against the 300 `webgl_*` examples of three.js r187:
+  `EXT_clip_control` (three.js's reversed depth buffer) and
+  `EXT_texture_norm16` (16-bit normalized textures) are offered; a shader
+  with a quoted `#error` message is no longer refused by the validator;
+  progressive JPEGs larger than about 7 megapixels decode (a cube
+  panorama, glTF textures); and `document.scripts` ends at the running
+  script while the page loads, for scripts that find themselves through
+  `document.scripts[document.scripts.length - 1]`.
 * `<video>` and Media Source Extensions are back, so YouTube plays:
   MP4, WebM and MPEG-1 files and MSE streams, with AAC and Opus sound,
   decoded by Media Foundation on Windows and by dav1d (AV1), libvpx

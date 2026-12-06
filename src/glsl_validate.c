@@ -144,6 +144,16 @@ ns_glsl_check_directive(ns_glsl_scan *s, int line, const char *p,
         ns_glsl_check_version_directive(s, line, p + n, end);
     else if (strcmp(word, "extension") == 0)
         ns_glsl_check_extension_directive(s, line, p + n, end);
+    else if (strcmp(word, "error") == 0) {
+        /* The message of #error is not GLSL: shaders in the wild quote it
+         * (#error "X must be defined"), mostly in a branch that is not
+         * taken, and browsers compile them. Printable ASCII passes. */
+        const char *q = p + n;
+        while (q < end && *q != '\n' &&
+               ((*q >= 0x20 && *q < 0x7f) || *q == '\t' || *q == '\r'))
+            q++;
+        return q;
+    }
     return p + n;
 }
 

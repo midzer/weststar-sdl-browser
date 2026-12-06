@@ -48932,7 +48932,28 @@ ns_document_get_images(JSContext *ctx, JSValueConst this_val)
 static JSValue
 ns_document_get_scripts(JSContext *ctx, JSValueConst this_val)
 {
-    return ns_document_collect_by_tag(ctx, this_val, "script");
+    JSValue arr = ns_document_collect_by_tag(ctx, this_val, "script");
+    /* The document is parsed whole before its scripts run, but a script
+     * that runs while the document loads must not see the scripts after
+     * it: document.scripts[document.scripts.length - 1] is an old way to
+     * ask for the running script. */
+    ns_js *js = js_from_ctx(ctx);
+    if (js && js->current_script && js->ready_state == 0) {
+        int64_t len = 0;
+        JSValue lv = JS_GetPropertyStr(ctx, arr, "length");
+        if (JS_ToInt64(ctx, &len, lv) < 0) len = 0;
+        JS_FreeValue(ctx, lv);
+        for (int64_t i = 0; i < len; i++) {
+            JSValue el = JS_GetPropertyInt64(ctx, arr, i);
+            gboolean is_current = ns_unwrap_element(el) == js->current_script;
+            JS_FreeValue(ctx, el);
+            if (is_current) {
+                JS_SetPropertyStr(ctx, arr, "length", JS_NewInt64(ctx, i + 1));
+                break;
+            }
+        }
+    }
+    return arr;
 }
 
 static JSValue

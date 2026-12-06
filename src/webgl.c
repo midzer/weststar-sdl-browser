@@ -1977,6 +1977,14 @@ static gboolean wgl_ext_etc(void)
     return !epoxy_is_desktop_gl() || epoxy_gl_version() >= 43 ||
            epoxy_has_gl_extension("GL_ARB_ES3_compatibility");
 }
+static gboolean wgl_ext_clip_control(void)
+{
+    return (epoxy_is_desktop_gl() && epoxy_gl_version() >= 45) ||
+           epoxy_has_gl_extension("GL_ARB_clip_control") ||
+           epoxy_has_gl_extension("GL_EXT_clip_control");
+}
+static gboolean wgl_ext_norm16(void)
+{ return wgl_has_any_ext("GL_EXT_texture_norm16", NULL); }
 static gboolean wgl_ext_astc(void)
 {
     return epoxy_has_gl_extension("GL_KHR_texture_compression_astc_ldr");
@@ -2141,6 +2149,26 @@ wgl_multiDrawElementsInstanced(JSContext *ctx, JSValueConst this_val, int argc, 
     return wgl_multi_draw(ctx, this_val, argc, argv, TRUE, TRUE);
 }
 
+/* EXT_clip_control: the clip-space origin and depth range, which three.js
+ * sets to ZERO_TO_ONE for its reversed depth buffer. */
+static JSValue
+wgl_clipControl(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv)
+{
+    WGL_GET(0);
+    GLenum origin = (GLenum)argi(ctx, argc, argv, 0);
+    GLenum depth = (GLenum)argi(ctx, argc, argv, 1);
+    if ((origin != GL_LOWER_LEFT && origin != GL_UPPER_LEFT) ||
+        (depth != GL_NEGATIVE_ONE_TO_ONE && depth != GL_ZERO_TO_ONE)) {
+        g->injected_error = GL_INVALID_ENUM;
+        return JS_UNDEFINED;
+    }
+    if (epoxy_is_desktop_gl())
+        glClipControl(origin, depth);
+    else
+        glClipControlEXT(origin, depth);
+    return JS_UNDEFINED;
+}
+
 static JSValue
 wgl_ext_trampoline(JSContext *ctx, JSValueConst this_val, int argc,
                    JSValueConst *argv, int magic, JSValueConst *data)
@@ -2152,6 +2180,7 @@ wgl_ext_trampoline(JSContext *ctx, JSValueConst this_val, int argc,
         wgl_isVertexArray, wgl_bindVertexArray,
         wgl_multiDrawArrays, wgl_multiDrawElements,
         wgl_multiDrawArraysInstanced, wgl_multiDrawElementsInstanced,
+        wgl_clipControl,
     };
     if (magic < 0 || magic >= (int)G_N_ELEMENTS(fns)) return JS_UNDEFINED;
     return fns[magic](ctx, data[0], argc, argv);
@@ -2285,6 +2314,19 @@ static const wgl_ext_method wgl_m_multi_draw[] = {
 static const wgl_ext_const wgl_c_parallel[] = {
     { "COMPLETION_STATUS_KHR", 0x91B1 }, { NULL, 0 } };
 
+static const wgl_ext_const wgl_c_clip_control[] = {
+    { "LOWER_LEFT_EXT", 0x8CA1 }, { "UPPER_LEFT_EXT", 0x8CA2 },
+    { "NEGATIVE_ONE_TO_ONE_EXT", 0x935E }, { "ZERO_TO_ONE_EXT", 0x935F },
+    { "CLIP_ORIGIN_EXT", 0x935C }, { "CLIP_DEPTH_MODE_EXT", 0x935D },
+    { NULL, 0 } };
+static const wgl_ext_method wgl_m_clip_control[] = {
+    { "clipControlEXT", 2, 11 }, { NULL, 0, 0 } };
+static const wgl_ext_const wgl_c_norm16[] = {
+    { "R16_EXT", 0x822A }, { "RG16_EXT", 0x822C }, { "RGB16_EXT", 0x8054 },
+    { "RGBA16_EXT", 0x805B }, { "R16_SNORM_EXT", 0x8F98 },
+    { "RG16_SNORM_EXT", 0x8F99 }, { "RGB16_SNORM_EXT", 0x8F9A },
+    { "RGBA16_SNORM_EXT", 0x8F9B }, { NULL, 0 } };
+
 #define WGL_V1 1
 #define WGL_V2 2
 
@@ -2294,8 +2336,11 @@ static const wgl_extension wgl_extensions[] = {
     { "EXT_color_buffer_float", WGL_V2, wgl_ext_float_rt, NULL, NULL },
     { "EXT_color_buffer_half_float", WGL_V1 | WGL_V2, wgl_ext_half_float_rt,
       wgl_c_color_half_float, NULL },
+    { "EXT_clip_control", WGL_V1 | WGL_V2, wgl_ext_clip_control,
+      wgl_c_clip_control, wgl_m_clip_control },
     { "EXT_float_blend", WGL_V1 | WGL_V2, wgl_ext_float_blend, NULL, NULL },
     { "EXT_texture_filter_anisotropic", WGL_V1 | WGL_V2, wgl_ext_always, wgl_c_aniso, NULL },
+    { "EXT_texture_norm16", WGL_V2, wgl_ext_norm16, wgl_c_norm16, NULL },
     { "KHR_parallel_shader_compile", WGL_V1 | WGL_V2, wgl_ext_always, wgl_c_parallel, NULL },
     { "OES_element_index_uint", WGL_V1, wgl_ext_always, NULL, NULL },
     { "OES_standard_derivatives", WGL_V1, wgl_ext_derivatives, wgl_c_derivatives, NULL },
@@ -4471,6 +4516,15 @@ wgl_sized_format_of(GLenum internal)
         { GL_R8, GL_RED, GL_UNSIGNED_BYTE, 1 },
         { GL_R8_SNORM, GL_RED, GL_BYTE, 1 },
         { GL_R16F, GL_RED, GL_HALF_FLOAT, 2 },
+        /* EXT_texture_norm16 */
+        { 0x822A /* R16 */, GL_RED, GL_UNSIGNED_SHORT, 2 },
+        { 0x822C /* RG16 */, GL_RG, GL_UNSIGNED_SHORT, 4 },
+        { 0x8054 /* RGB16 */, GL_RGB, GL_UNSIGNED_SHORT, 6 },
+        { 0x805B /* RGBA16 */, GL_RGBA, GL_UNSIGNED_SHORT, 8 },
+        { 0x8F98 /* R16_SNORM */, GL_RED, GL_SHORT, 2 },
+        { 0x8F99 /* RG16_SNORM */, GL_RG, GL_SHORT, 4 },
+        { 0x8F9A /* RGB16_SNORM */, GL_RGB, GL_SHORT, 6 },
+        { 0x8F9B /* RGBA16_SNORM */, GL_RGBA, GL_SHORT, 8 },
         { GL_R32F, GL_RED, GL_FLOAT, 4 },
         { GL_R8UI, GL_RED_INTEGER, GL_UNSIGNED_BYTE, 1 },
         { GL_R8I, GL_RED_INTEGER, GL_BYTE, 1 },
