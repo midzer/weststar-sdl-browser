@@ -19,7 +19,7 @@ MorphOS, AROS).
 The current version is 1.0.1. It is licensed under the GNU General Public
 License, version 3 or later.
 
-![Weststar 1.0.0 on Windows 11, showing its start page](docs/screenshot.png)
+![Weststar 1.0.1 on Windows 11, playing a YouTube video](docs/screenshot.png)
 
 ## Overview
 
