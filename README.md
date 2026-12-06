@@ -2,6 +2,7 @@
 
 [![linux](https://github.com/nordstjernen-web/weststar-sdl-browser/actions/workflows/linux.yml/badge.svg)](https://github.com/nordstjernen-web/weststar-sdl-browser/actions/workflows/linux.yml)
 [![windows](https://github.com/nordstjernen-web/weststar-sdl-browser/actions/workflows/windows.yml/badge.svg)](https://github.com/nordstjernen-web/weststar-sdl-browser/actions/workflows/windows.yml)
+[![macos](https://github.com/nordstjernen-web/weststar-sdl-browser/actions/workflows/macos.yml/badge.svg)](https://github.com/nordstjernen-web/weststar-sdl-browser/actions/workflows/macos.yml)
 
 Weststar SDL Browser is a fork of the
 [Northstar Web Browser](https://github.com/nordstjernen-web/northstar-web-browser)
@@ -12,7 +13,9 @@ rasterizer, and text is laid out by Weststar's own text library on
 HarfBuzz, FriBidi and FreeType. The page engine is Northstar's
 hand-written C engine: lexbor for HTML parsing, its own CSS cascade and
 layout, QuickJS-ng for JavaScript, and libcurl for the network. It runs
-on Linux and Windows, and it builds for Windows XP. The aim is a browser
+on Linux and Windows, and it builds for Windows XP and for macOS, where
+CI runs its tests and headless mode but nobody has used its window yet.
+The aim is a browser
 that runs wherever SDL does, including the Amiga family (AmigaOS 4,
 MorphOS, AROS).
 
@@ -72,8 +75,8 @@ Tests and checks:
   `canvas-2d.html` and `webcrypto.html`, print PASS or FAIL for each
   check.
 
-CI runs these on Linux (with SDL3 and with SDL2), on Windows, and for the
-Windows XP build.
+CI runs these on Linux (with SDL3 and with SDL2), on Windows, on macOS,
+and for the Windows XP build.
 
 ## Known limitations
 

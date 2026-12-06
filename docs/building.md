@@ -2,8 +2,10 @@
 
 Weststar builds with **meson + ninja** and a C compiler (GCC or Clang).
 It is C only. It is built and tested on Linux and on Windows (MSYS2
-UCRT64), both in CI; SDL3 also runs on macOS and the BSDs, where Weststar
-has not been built yet (see [porting-to-sdl.md](porting-to-sdl.md)).
+UCRT64), both in CI. On macOS, CI builds it and runs its tests and
+headless mode; its window has not been used by anybody there yet. SDL3
+also runs on the BSDs, where Weststar has not been built yet (see
+[porting-to-sdl.md](porting-to-sdl.md)).
 
 ## Linux dependencies
 
@@ -78,6 +80,24 @@ cmake -S SDL3-3.2.26 -B sdl3-build -G Ninja -DCMAKE_BUILD_TYPE=Release \
     -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF
 sudo ninja -C sdl3-build install
 ```
+
+## macOS dependencies
+
+With Homebrew:
+
+```sh
+brew install meson ninja pkg-config sdl3 curl openssl@3 harfbuzz     fribidi fontconfig freetype sqlite
+export PKG_CONFIG_PATH="$(brew --prefix curl)/lib/pkgconfig:$(brew --prefix openssl@3)/lib/pkgconfig:$(brew --prefix sqlite)/lib/pkgconfig"
+```
+
+Homebrew keeps its curl, OpenSSL and SQLite out of its prefix, which is
+why `PKG_CONFIG_PATH` names them. The build uses the same setup and
+compile commands as on Linux. The optional libraries are the `brotli`,
+`zstd`, `libavif`, `opusfile`, `libvorbis`, `opus`, `libepoxy`,
+`glslang`, `dav1d` and `libvpx` formulae. This is the build of the
+`macos` workflow (`.github/workflows/macos.yml`), on macOS 26 on Apple
+silicon with Apple's clang. There is no application bundle yet: the
+build leaves the executable, `builddir/src/sdl/weststar`.
 
 ## Windows (MSYS2)
 

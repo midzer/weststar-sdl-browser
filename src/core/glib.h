@@ -133,9 +133,10 @@ typedef NsConvertError GConvertError;
 #define G_GINT64_CONSTANT(val) (INT64_C(val))
 #define G_GUINT64_CONSTANT(val) (UINT64_C(val))
 
-/* GLib's spellings: "ll" on Windows and wherever a 64-bit integer is a
- * long long, "l" where it is a long. */
-#if defined(_WIN32) || LONG_MAX != INT64_MAX
+/* GLib's spellings: "ll" on Windows, on macOS (where int64_t is a long
+ * long though a long is as wide) and wherever a 64-bit integer is a long
+ * long, "l" where it is a long. */
+#if defined(_WIN32) || defined(__APPLE__) || LONG_MAX != INT64_MAX
 #define G_GINT64_MODIFIER "ll"
 #else
 #define G_GINT64_MODIFIER "l"
