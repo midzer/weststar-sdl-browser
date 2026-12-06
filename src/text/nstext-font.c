@@ -623,16 +623,6 @@ int ns_pango_font_metrics_get_descent (NsPangoFontMetrics *m) { return m->descen
 int ns_pango_font_metrics_get_height (NsPangoFontMetrics *m) { return m->height; }
 int ns_pango_font_metrics_get_approximate_char_width (NsPangoFontMetrics *m)
 { return m->approximate_char_width; }
-int ns_pango_font_metrics_get_approximate_digit_width (NsPangoFontMetrics *m)
-{ return m->approximate_digit_width; }
-int ns_pango_font_metrics_get_underline_position (NsPangoFontMetrics *m)
-{ return m->underline_position; }
-int ns_pango_font_metrics_get_underline_thickness (NsPangoFontMetrics *m)
-{ return m->underline_thickness; }
-int ns_pango_font_metrics_get_strikethrough_position (NsPangoFontMetrics *m)
-{ return m->strikethrough_position; }
-int ns_pango_font_metrics_get_strikethrough_thickness (NsPangoFontMetrics *m)
-{ return m->strikethrough_thickness; }
 
 /* Measuring the approximate widths lays text out, which asks for metrics
  * again: the guard is per thread. */
@@ -737,12 +727,6 @@ nt_font_get_metrics (NtFont *font)
     font->metrics = ns_pango_font_metrics_ref (metrics);
   ns_mutex_unlock (&font->lock);
   return metrics;
-}
-
-double
-nt_font_get_size (NtFont *font)
-{
-  return font ? font->size : 0;
 }
 
 /* ---- rasterizing ------------------------------------------------------- */

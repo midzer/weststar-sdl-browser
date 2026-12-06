@@ -59,7 +59,6 @@ typedef struct {
 void gfx_pathbuf_init(gfx_pathbuf *p);
 void gfx_pathbuf_free(gfx_pathbuf *p);
 void gfx_pathbuf_clear(gfx_pathbuf *p);
-int  gfx_pathbuf_copy(gfx_pathbuf *dst, const gfx_pathbuf *src);
 void gfx_pathbuf_move_to(gfx_pathbuf *p, double x, double y);
 void gfx_pathbuf_line_to(gfx_pathbuf *p, double x, double y);
 void gfx_pathbuf_curve_to(gfx_pathbuf *p, double x1, double y1, double x2,
@@ -106,7 +105,6 @@ typedef struct {
 
 void gfx_polygon_init(gfx_polygon *poly);
 void gfx_polygon_free(gfx_polygon *poly);
-void gfx_polygon_clear(gfx_polygon *poly);
 void gfx_polygon_add_line(gfx_polygon *poly, double x0, double y0,
                           double x1, double y1);
 /* Adds every sub-path of f, each closed. */

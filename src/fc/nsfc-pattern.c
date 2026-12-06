@@ -409,17 +409,6 @@ FcPatternGetCharSet(const FcPattern *p, const char *object, int n, FcCharSet **c
     return FcResultMatch;
 }
 
-FcResult
-FcPatternGetLangSet(const FcPattern *p, const char *object, int n, FcLangSet **ls)
-{
-    /* No pattern holds a language set: a font's has no FC_LANG, and a
-     * request's is a string. */
-    const NsFcValue *v;
-    FcResult r = pattern_get(p, object, n, &v);
-    (void)ls;
-    return r != FcResultMatch ? r : FcResultTypeMismatch;
-}
-
 FcPattern *
 FcPatternBuild(FcPattern *p, ...)
 {
@@ -936,72 +925,6 @@ charset_equal(const FcCharSet *a, const FcCharSet *b)
         i++; j++;
     }
     return true;
-}
-
-/* ---- languages and string lists ---- */
-
-bool
-nsfc_str_set_add(FcStrSet *set, const char *s)
-{
-    if (set->n == set->cap) {
-        int cap = set->cap ? set->cap * 2 : 8;
-        char **strs = SDL_realloc(set->strs, (size_t)cap * sizeof *strs);
-        if (!strs) return false;
-        set->strs = strs;
-        set->cap = cap;
-    }
-    char *copy = SDL_strdup(s);
-    if (!copy) return false;
-    set->strs[set->n++] = copy;
-    return true;
-}
-
-FcStrSet *
-FcLangSetGetLangs(const FcLangSet *ls)
-{
-    FcStrSet *set = SDL_calloc(1, sizeof *set);
-    if (!set || !ls) return set;
-    for (int i = 0; i < ls->langs.n; i++)
-        nsfc_str_set_add(set, ls->langs.strs[i]);
-    return set;
-}
-
-void
-FcStrSetDestroy(FcStrSet *set)
-{
-    if (!set) return;
-    for (int i = 0; i < set->n; i++)
-        SDL_free(set->strs[i]);
-    SDL_free(set->strs);
-    SDL_free(set);
-}
-
-/* The list reads the set, which must outlive it. */
-FcStrList *
-FcStrListCreate(FcStrSet *set)
-{
-    FcStrList *list = SDL_calloc(1, sizeof *list);
-    if (list) list->set = set;
-    return list;
-}
-
-void
-FcStrListFirst(FcStrList *list)
-{
-    if (list) list->pos = 0;
-}
-
-FcChar8 *
-FcStrListNext(FcStrList *list)
-{
-    if (!list || !list->set || list->pos >= list->set->n) return NULL;
-    return (FcChar8 *)list->set->strs[list->pos++];
-}
-
-void
-FcStrListDone(FcStrList *list)
-{
-    SDL_free(list);
 }
 
 /* ---- matrices and weights ---- */

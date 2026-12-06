@@ -104,18 +104,6 @@ ns_video_layer_set_clock(ns_video_layer *layer, const ns_video_clock *clock)
     ns_mutex_unlock(&layer->lock);
 }
 
-/* Playback position in seconds from the clock: paused, clamped or looped. */
-static double
-clock_position(const ns_video_clock *clock, gint64 now_us)
-{
-    if (clock->paused) return clock->paused_ms / 1000.0;
-    gint64 elapsed_ms = (now_us - clock->start_us) / 1000;
-    if (elapsed_ms < 0) elapsed_ms = 0;
-    if (clock->total_ms <= 0) return elapsed_ms / 1000.0;
-    if (!clock->loop) return MIN(elapsed_ms, (gint64)clock->total_ms) / 1000.0;
-    return (elapsed_ms % clock->total_ms) / 1000.0;
-}
-
 /* Takes the worker's frame for time t, ignoring older frames unless a seek happened. */
 static gboolean
 layer_present_locked(ns_video_layer *layer, double t)
@@ -143,28 +131,6 @@ ns_video_layer_present(ns_video_layer *layer, double t)
     if (!layer) return FALSE;
     ns_mutex_lock(&layer->lock);
     gboolean changed = layer_present_locked(layer, t);
-    ns_mutex_unlock(&layer->lock);
-    return changed;
-}
-
-/* Presents the frame for the clock position at now_us when composited; traces the pick. */
-gboolean
-ns_video_layer_present_now(ns_video_layer *layer, gint64 now_us)
-{
-    if (!layer) return FALSE;
-    gint64 trace_start = ns_trace_now();
-    ns_mutex_lock(&layer->lock);
-    layer->presented_us = now_us;
-    double t = clock_position(&layer->clock, now_us);
-    gboolean changed = layer->composited && layer_present_locked(layer, t);
-    if (trace_start && layer->composited && !layer->clock.paused) {
-        double newest = -1.0;
-        guint ready = ns_video_worker_ready(layer->worker, &newest);
-        ns_trace_completef("media", "video pick", trace_start,
-                           "clock %.3f shown %.3f %s, %u decoded up to %.3f",
-                           t, layer->shown_pts, changed ? "new" : "kept",
-                           ready, newest);
-    }
     ns_mutex_unlock(&layer->lock);
     return changed;
 }

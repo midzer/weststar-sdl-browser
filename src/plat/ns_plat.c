@@ -84,13 +84,6 @@ ns_rw_lock_get_slow(NsRWLock *lock)
     return ns_plat_install(&lock->l, l, ns_plat_destroy_rwlock);
 }
 
-void
-ns_rw_lock_clear(NsRWLock *lock)
-{
-    SDL_RWLock *l = SDL_SetAtomicPointer(&lock->l, NULL);
-    if (l) SDL_DestroyRWLock(l);
-}
-
 /* A thread handle, shared by the thread itself and its creator until both
  * are done with it: the thread drops its reference when fn returns, the
  * creator when it joins or detaches. */
@@ -195,15 +188,6 @@ ns_thread_self(void)
     return SDL_GetTLS(&ns_thread_self_key);
 }
 
-void
-ns_private_replace(NsPrivate *key, void *value)
-{
-    void *old = SDL_GetTLS(&key->id);
-    (void)SDL_SetTLS(&key->id, value, key->destroy);
-    if (old && old != value && key->destroy)
-        key->destroy(old);
-}
-
 Sint64
 ns_time_monotonic_us(void)
 {
@@ -260,13 +244,6 @@ ns_async_queue_new(void)
         abort();
     }
     SDL_SetAtomicInt(&queue->ref, 1);
-    return queue;
-}
-
-NsAsyncQueue *
-ns_async_queue_ref(NsAsyncQueue *queue)
-{
-    SDL_AtomicIncRef(&queue->ref);
     return queue;
 }
 

@@ -129,10 +129,6 @@ typedef struct {
 } gfx_matrix_t;
 
 typedef struct {
-    double x, y, width, height;
-} gfx_rectangle_t;
-
-typedef struct {
     int x, y, width, height;
 } gfx_rectangle_int_t;
 
@@ -202,7 +198,6 @@ gfx_surface_t *gfx_surface_reference(gfx_surface_t *s);
 void           gfx_surface_destroy(gfx_surface_t *s);
 gfx_status_t   gfx_surface_status(const gfx_surface_t *s);
 unsigned char *gfx_image_surface_get_data(gfx_surface_t *s);
-gfx_format_t   gfx_image_surface_get_format(const gfx_surface_t *s);
 int            gfx_image_surface_get_width(const gfx_surface_t *s);
 int            gfx_image_surface_get_height(const gfx_surface_t *s);
 int            gfx_image_surface_get_stride(const gfx_surface_t *s);
@@ -237,22 +232,16 @@ gfx_pattern_t *gfx_pattern_create_radial(double cx0, double cy0, double r0,
 gfx_pattern_t *gfx_pattern_create_mesh(void);
 gfx_pattern_t *gfx_pattern_reference(gfx_pattern_t *p);
 void           gfx_pattern_destroy(gfx_pattern_t *p);
-gfx_status_t   gfx_pattern_status(const gfx_pattern_t *p);
 void gfx_pattern_add_color_stop_rgb(gfx_pattern_t *p, double offset,
                                     double r, double g, double b);
 void gfx_pattern_add_color_stop_rgba(gfx_pattern_t *p, double offset,
                                      double r, double g, double b, double a);
 void gfx_pattern_set_matrix(gfx_pattern_t *p, const gfx_matrix_t *m);
-void gfx_pattern_get_matrix(const gfx_pattern_t *p, gfx_matrix_t *m);
 void gfx_pattern_set_extend(gfx_pattern_t *p, gfx_extend_t extend);
-gfx_extend_t gfx_pattern_get_extend(const gfx_pattern_t *p);
 void gfx_pattern_set_filter(gfx_pattern_t *p, gfx_filter_t filter);
-gfx_filter_t gfx_pattern_get_filter(const gfx_pattern_t *p);
 /* A solid pattern's colour; FALSE for other patterns. */
 gfx_bool_t gfx_pattern_get_rgba(const gfx_pattern_t *p, double *r, double *g,
                                 double *b, double *a);
-/* The surface of a surface pattern (not referenced), else NULL. */
-gfx_surface_t *gfx_pattern_get_surface(const gfx_pattern_t *p);
 
 /* Mesh patches. Each patch has four sides; a side given with line_to is
  * straight. Sides given with curve_to are drawn as the straight line
@@ -262,11 +251,6 @@ void gfx_mesh_pattern_begin_patch(gfx_pattern_t *p);
 void gfx_mesh_pattern_end_patch(gfx_pattern_t *p);
 void gfx_mesh_pattern_move_to(gfx_pattern_t *p, double x, double y);
 void gfx_mesh_pattern_line_to(gfx_pattern_t *p, double x, double y);
-void gfx_mesh_pattern_curve_to(gfx_pattern_t *p, double x1, double y1,
-                               double x2, double y2, double x3, double y3);
-void gfx_mesh_pattern_set_corner_color_rgb(gfx_pattern_t *p,
-                                           unsigned int corner, double r,
-                                           double g, double b);
 void gfx_mesh_pattern_set_corner_color_rgba(gfx_pattern_t *p,
                                             unsigned int corner, double r,
                                             double g, double b, double a);
@@ -274,7 +258,6 @@ void gfx_mesh_pattern_set_corner_color_rgba(gfx_pattern_t *p,
 /* ---- contexts ---------------------------------------------------------- */
 
 gfx_t         *gfx_create(gfx_surface_t *target);
-gfx_t         *gfx_reference(gfx_t *g);
 void           gfx_destroy(gfx_t *g);
 gfx_status_t   gfx_status(const gfx_t *g);
 const char    *gfx_status_to_string(gfx_status_t status);
@@ -301,15 +284,11 @@ void            gfx_set_operator(gfx_t *g, gfx_operator_t op);
 gfx_operator_t  gfx_get_operator(const gfx_t *g);
 void            gfx_set_tolerance(gfx_t *g, double tolerance);
 void            gfx_set_antialias(gfx_t *g, gfx_antialias_t aa);
-gfx_antialias_t gfx_get_antialias(const gfx_t *g);
 void            gfx_set_fill_rule(gfx_t *g, gfx_fill_rule_t rule);
 gfx_fill_rule_t gfx_get_fill_rule(const gfx_t *g);
 void            gfx_set_line_width(gfx_t *g, double width);
-double          gfx_get_line_width(const gfx_t *g);
 void            gfx_set_line_cap(gfx_t *g, gfx_line_cap_t cap);
-gfx_line_cap_t  gfx_get_line_cap(const gfx_t *g);
 void            gfx_set_line_join(gfx_t *g, gfx_line_join_t join);
-gfx_line_join_t gfx_get_line_join(const gfx_t *g);
 void            gfx_set_miter_limit(gfx_t *g, double limit);
 void            gfx_set_dash(gfx_t *g, const double *dashes, int num_dashes,
                              double offset);
@@ -367,8 +346,6 @@ void gfx_fill_extents(gfx_t *g, double *x1, double *y1, double *x2,
                       double *y2);
 void gfx_stroke(gfx_t *g);
 void gfx_stroke_preserve(gfx_t *g);
-void gfx_stroke_extents(gfx_t *g, double *x1, double *y1, double *x2,
-                        double *y2);
 gfx_bool_t gfx_in_fill(gfx_t *g, double x, double y);
 gfx_bool_t gfx_in_stroke(gfx_t *g, double x, double y);
 

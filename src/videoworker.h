@@ -27,8 +27,6 @@ gboolean         ns_video_worker_expects(ns_video_worker *worker, double pts);
 void             ns_video_worker_counts(ns_video_worker *worker,
                                         guint *presented, guint *dropped);
 double           ns_video_decode_pixel_rate(void);
-guint            ns_video_worker_ready(ns_video_worker *worker,
-                                       double *newest_pts);
 ns_texture      *ns_video_worker_take(ns_video_worker *worker, double pts,
                                       double *taken_pts);
 

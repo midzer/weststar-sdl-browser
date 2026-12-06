@@ -82,7 +82,6 @@ gboolean    ns_page_view_can_back(NsPageView *view);
 gboolean    ns_page_view_can_forward(NsPageView *view);
 const char *ns_page_view_url(NsPageView *view);
 const char *ns_page_view_title(NsPageView *view);
-gboolean    ns_page_view_is_loading(NsPageView *view);
 int         ns_page_view_security(NsPageView *view);
 
 void ns_page_view_zoom_in(NsPageView *view);

@@ -31,14 +31,6 @@ gfx_polygon_free(gfx_polygon *poly)
     gfx_vec_free(&poly->edges);
 }
 
-void
-gfx_polygon_clear(gfx_polygon *poly)
-{
-    gfx_vec_clear(&poly->edges);
-    poly->minx = poly->miny = INFINITY;
-    poly->maxx = poly->maxy = -INFINITY;
-}
-
 /* How far from the origin, in device pixels, an edge may reach. Cairo
  * keeps coordinates in 24.8 fixed point, so they saturate near 2^23;
  * here they are held within 2^24, where differences, slopes and their

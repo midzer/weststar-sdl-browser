@@ -507,14 +507,6 @@ FcFontSetSort(FcConfig *config, FcFontSet **sets, int nsets, FcPattern *p,
     return out;
 }
 
-FcFontSet *
-FcFontSort(FcConfig *config, FcPattern *p, FcBool trim, FcCharSet **csp,
-           FcResult *result)
-{
-    FcFontSet *sets[2];
-    return FcFontSetSort(config, config_sets(config, sets), 2, p, trim, csp, result);
-}
-
 FcPattern *
 FcFontSetMatch(FcConfig *config, FcFontSet **sets, int nsets, FcPattern *p,
                FcResult *result)

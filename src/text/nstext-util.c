@@ -255,34 +255,6 @@ nt_utf8_pointer_to_offset (const char *s, const char *p)
   return n;
 }
 
-int
-nt_unichar_to_utf8 (nt_unichar c, char *out)
-{
-  if (c < 0x80)
-    {
-      out[0] = (char) c;
-      return 1;
-    }
-  if (c < 0x800)
-    {
-      out[0] = (char) (0xC0 | (c >> 6));
-      out[1] = (char) (0x80 | (c & 0x3F));
-      return 2;
-    }
-  if (c < 0x10000)
-    {
-      out[0] = (char) (0xE0 | (c >> 12));
-      out[1] = (char) (0x80 | ((c >> 6) & 0x3F));
-      out[2] = (char) (0x80 | (c & 0x3F));
-      return 3;
-    }
-  out[0] = (char) (0xF0 | (c >> 18));
-  out[1] = (char) (0x80 | ((c >> 12) & 0x3F));
-  out[2] = (char) (0x80 | ((c >> 6) & 0x3F));
-  out[3] = (char) (0x80 | (c & 0x3F));
-  return 4;
-}
-
 /* The length of the valid sequence at s (at most n bytes), 0 if invalid. */
 static int
 utf8_valid_len (const unsigned char *s, int n)
@@ -359,18 +331,6 @@ nt_unichar_script (nt_unichar c)
   return hb_unicode_script (ufuncs (), c);
 }
 
-int
-nt_unichar_combining_class (nt_unichar c)
-{
-  return (int) hb_unicode_combining_class (ufuncs (), c);
-}
-
-nt_unichar
-nt_unichar_mirror (nt_unichar c)
-{
-  return hb_unicode_mirroring (ufuncs (), c);
-}
-
 /* Simple case mapping, enough for the breaking tailorings and small
  * caps: ASCII, Latin-1, Latin Extended-A, Greek and Cyrillic. */
 nt_unichar
@@ -394,49 +354,6 @@ nt_unichar_tolower (nt_unichar c)
   if (c >= 0x400 && c <= 0x40F)
     return c + 80;
   return c;
-}
-
-nt_unichar
-nt_unichar_toupper (nt_unichar c)
-{
-  if (c >= 'a' && c <= 'z')
-    return c - 32;
-  if (c >= 0xE0 && c <= 0xFE && c != 0xF7)
-    return c - 32;
-  if (c == 0xFF)
-    return 0x178;
-  if (c >= 0x100 && c <= 0x17F && c != 0x130 && c != 0x131 && c != 0x138 &&
-      c != 0x149 && c != 0x17F)
-    {
-      if ((c >= 0x139 && c <= 0x148) || (c >= 0x179 && c <= 0x17E))
-        return (c & 1) ? c : c - 1;
-      return (c & 1) ? c - 1 : c;
-    }
-  if (c >= 0x3B1 && c <= 0x3CB && c != 0x3C2)
-    return c - 32;
-  if (c >= 0x430 && c <= 0x44F)
-    return c - 32;
-  if (c >= 0x450 && c <= 0x45F)
-    return c - 80;
-  return c;
-}
-
-int
-nt_unichar_isspace (nt_unichar c)
-{
-  switch (c)
-    {
-    case '\t': case '\n': case '\r': case '\f':
-      return TRUE;
-    default:
-      {
-        hb_unicode_general_category_t t = nt_unichar_type (c);
-
-        return t == HB_UNICODE_GENERAL_CATEGORY_SPACE_SEPARATOR ||
-               t == HB_UNICODE_GENERAL_CATEGORY_LINE_SEPARATOR ||
-               t == HB_UNICODE_GENERAL_CATEGORY_PARAGRAPH_SEPARATOR;
-      }
-    }
 }
 
 /* The full uppercase of a lowercase letter, as g_utf8_strup gives it for
@@ -536,19 +453,6 @@ nt_unichar_iszerowidth (nt_unichar c)
       t == HB_UNICODE_GENERAL_CATEGORY_FORMAT)
     return TRUE;
   return (c >= 0x1160 && c < 0x1200) || c == 0x200B;
-}
-
-int
-nt_is_default_ignorable (nt_unichar c)
-{
-  return c == 0x00AD || c == 0x034F || c == 0x061C ||
-         (c >= 0x115F && c <= 0x1160) || (c >= 0x17B4 && c <= 0x17B5) ||
-         (c >= 0x180B && c <= 0x180F) || (c >= 0x200B && c <= 0x200F) ||
-         (c >= 0x202A && c <= 0x202E) || (c >= 0x2060 && c <= 0x206F) ||
-         c == 0x3164 || (c >= 0xFE00 && c <= 0xFE0F) || c == 0xFEFF ||
-         c == 0xFFA0 || (c >= 0xFFF0 && c <= 0xFFF8) ||
-         (c >= 0x1BCA0 && c <= 0x1BCA3) || (c >= 0x1D173 && c <= 0x1D17A) ||
-         (c >= 0xE0000 && c <= 0xE0FFF);
 }
 
 NtBreakType

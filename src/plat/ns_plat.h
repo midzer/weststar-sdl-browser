@@ -56,7 +56,6 @@ static inline void ns_mutex_init(NsMutex *mutex) { mutex->m = NULL; }
 static inline void ns_mutex_lock(NsMutex *mutex) { SDL_LockMutex(ns_mutex_get(mutex)); }
 static inline void ns_mutex_unlock(NsMutex *mutex) { SDL_UnlockMutex(ns_mutex_get(mutex)); }
 /* True when the lock was taken without waiting. */
-static inline bool ns_mutex_trylock(NsMutex *mutex) { return SDL_TryLockMutex(ns_mutex_get(mutex)); }
 /* Destroys the SDL mutex; the NsMutex is zero (usable) again afterwards. */
 void ns_mutex_clear(NsMutex *mutex);
 
@@ -126,7 +125,6 @@ static inline void ns_rw_lock_reader_lock(NsRWLock *lock) { SDL_LockRWLockForRea
 static inline void ns_rw_lock_reader_unlock(NsRWLock *lock) { SDL_UnlockRWLock(ns_rw_lock_get(lock)); }
 static inline void ns_rw_lock_writer_lock(NsRWLock *lock) { SDL_LockRWLockForWriting(ns_rw_lock_get(lock)); }
 static inline void ns_rw_lock_writer_unlock(NsRWLock *lock) { SDL_UnlockRWLock(ns_rw_lock_get(lock)); }
-void ns_rw_lock_clear(NsRWLock *lock);
 
 /* ---- Threads ---- */
 
@@ -156,7 +154,6 @@ NsThread *ns_thread_self(void);
 typedef struct NsAsyncQueue NsAsyncQueue;
 
 NsAsyncQueue *ns_async_queue_new(void);
-NsAsyncQueue *ns_async_queue_ref(NsAsyncQueue *queue);
 /* Items still queued when the last reference goes are not freed. */
 void ns_async_queue_unref(NsAsyncQueue *queue);
 /* item must not be NULL. */
@@ -184,8 +181,6 @@ ns_private_set(NsPrivate *key, void *value)
 {
     (void)SDL_SetTLS(&key->id, value, key->destroy);
 }
-/* Sets this thread's value and destroys the previous one. */
-void ns_private_replace(NsPrivate *key, void *value);
 
 /* ---- One-time initialisation ---- */
 

@@ -40,7 +40,6 @@ void     ns_task_set_task_data(NsTask *task, gpointer task_data,
 gpointer ns_task_get_task_data(NsTask *task);
 void     ns_task_set_source_tag(NsTask *task, gpointer source_tag);
 gpointer ns_task_get_source_tag(NsTask *task);
-NsCancellable *ns_task_get_cancellable(NsTask *task);
 
 /* Runs fn on a worker thread; the task holds its own reference meanwhile. */
 void     ns_task_run_in_thread(NsTask *task, NsTaskThreadFunc fn);
@@ -55,6 +54,5 @@ void     ns_task_return_new_error(NsTask *task, GQuark domain, gint code,
 
 /* The returned pointer, now the caller's, or NULL with *error set. */
 gpointer ns_task_propagate_pointer(NsTask *task, GError **error);
-gboolean ns_task_propagate_boolean(NsTask *task, GError **error);
 
 #endif /* NS_TASK_H */

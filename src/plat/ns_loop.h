@@ -18,7 +18,7 @@
  *   are.
  * - Any thread may add or remove sources; a loop waiting on another thread
  *   is woken (its condition variable, plus the wake function the main
- *   thread sets so that SDL's event wait ends too). ns_loop_invoke() runs
+ *   thread sets so that SDL's event wait ends too). ns_loop_invoke_full() runs
  *   a function on the loop's thread, at once when called there.
  * - A thread can push a loop as its thread default (GLib's
  *   push_thread_default): ns_loop_ref_thread_default() is what "the loop
@@ -79,7 +79,7 @@ NsLoop *ns_loop_get_thread_default(void);
 /* The pushed loop, else the default loop, with a reference for the caller. */
 NsLoop *ns_loop_ref_thread_default(void);
 /* Makes loop this thread's default until the matching pop; the thread
- * owns the loop meanwhile (ns_loop_invoke runs directly there). */
+ * owns the loop meanwhile (ns_loop_invoke_full runs directly there). */
 void    ns_loop_push_thread_default(NsLoop *loop);
 void    ns_loop_pop_thread_default(NsLoop *loop);
 
@@ -105,7 +105,6 @@ bool     ns_loop_source_remove(unsigned id);
 /* Calls fn(data) on loop's thread: at once (repeating while it returns
  * NS_SOURCE_CONTINUE) when this thread owns loop, else from an idle source
  * at priority. notify(data) runs when it is done. */
-void ns_loop_invoke(NsLoop *loop, NsSourceFunc fn, void *data);
 void ns_loop_invoke_full(NsLoop *loop, int priority, NsSourceFunc fn,
                          void *data, NsDestroyNotify notify);
 
@@ -137,7 +136,6 @@ void        ns_main_loop_unref(NsMainLoop *ml);
 void        ns_main_loop_run(NsMainLoop *ml);
 /* Ends the run; safe from any thread. */
 void        ns_main_loop_quit(NsMainLoop *ml);
-bool        ns_main_loop_is_running(NsMainLoop *ml);
 NsLoop     *ns_main_loop_get_loop(NsMainLoop *ml);
 
 #endif /* NS_LOOP_H */

@@ -49,14 +49,6 @@ ns_texture_ref(ns_texture *texture)
     return texture;
 }
 
-/* Returns the texture's pixel data and stride without copying. */
-const guchar *
-ns_texture_peek(ns_texture *texture, gsize *stride)
-{
-    if (stride) *stride = texture ? texture->stride : 0;
-    return texture ? texture->bgra : NULL;
-}
-
 /* Drops a reference; at zero runs the user-data destroy and frees the pixels. */
 void
 ns_texture_unref(ns_texture *texture)

@@ -137,12 +137,6 @@ gfx_image_surface_get_data(gfx_surface_t *s)
     return s ? s->data : NULL;
 }
 
-gfx_format_t
-gfx_image_surface_get_format(const gfx_surface_t *s)
-{
-    return s ? s->format : GFX_FORMAT_INVALID;
-}
-
 int
 gfx_image_surface_get_width(const gfx_surface_t *s)
 {

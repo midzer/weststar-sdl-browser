@@ -284,12 +284,6 @@ ns_pango_layout_set_text (NsPangoLayout *layout, const char *text, int length)
   layout_changed (layout);
 }
 
-const char *
-ns_pango_layout_get_text (NsPangoLayout *layout)
-{
-  return layout->text;
-}
-
 void
 ns_pango_layout_set_attributes (NsPangoLayout *layout, NsPangoAttrList *attrs)
 {
@@ -581,6 +575,7 @@ typedef struct
   ItemProperties properties;
   int           *log_widths;
   int            num_log_widths;
+  int64_t        item_width;
   int            log_widths_offset;
 
   int            line_start_index;
@@ -1025,10 +1020,11 @@ process_item (NsPangoLayout *layout, NtLine *line, ParaBreakState *state,
               int force_fit, int no_break_at_end, int is_last_item)
 {
   NtItem *item = state_head (state);
-  int width, extra_width, orig_extra_width, length, i, num_chars, orig_width;
+  int64_t width, orig_width, break_width;
+  int extra_width, orig_extra_width, length, i, num_chars;
   int processing_new_item;
   NsPangoWrapMode wrap;
-  int break_num_chars, break_width, break_extra_width;
+  int break_num_chars, break_extra_width;
   NtGlyphString *break_glyphs;
   int safe_distance;
 
@@ -1037,6 +1033,9 @@ process_item (NsPangoLayout *layout, NtLine *line, ParaBreakState *state,
       get_item_properties (item, &state->properties);
       state->glyphs = shape_run (line, state, item);
       state->log_widths_offset = 0;
+      state->item_width = 0;
+      for (i = 0; i < state->glyphs->num_glyphs; i++)
+        state->item_width += state->glyphs->glyphs[i].width;
       processing_new_item = TRUE;
     }
   else
@@ -1056,14 +1055,7 @@ process_item (NsPangoLayout *layout, NtLine *line, ParaBreakState *state,
       return BREAK_ALL_FIT;
     }
 
-  if (processing_new_item)
-    width = nt_glyph_string_get_width (state->glyphs);
-  else
-    {
-      width = 0;
-      for (i = 0; i < item->num_chars; i++)
-        width += state->log_widths[state->log_widths_offset + i];
-    }
+  width = state->item_width;
 
   if (layout->text[item->offset] == '\t')
     {
@@ -1092,17 +1084,21 @@ process_item (NsPangoLayout *layout, NtLine *line, ParaBreakState *state,
        (state->last_tab.glyphs && state->last_tab.align != NS_PANGO_TAB_LEFT)) &&
       !no_break_at_end)
     {
-      NtGlyphString *glyphs = shape_run (line, state, item);
+      NtGlyphString *glyphs = state->log_widths_offset == 0 ? state->glyphs
+                                                             : shape_run (line, state, item);
 
       width = nt_glyph_string_get_width (glyphs) + tab_width_change (state);
       if (width + extra_width <= state->remaining_width || (item->num_chars == 1 && line->n_runs == 0))
         {
+          if (glyphs == state->glyphs)
+            state->glyphs = NULL;
           insert_run (line, state, item, glyphs, TRUE);
           state->remaining_width -= width;
           state->remaining_width = NT_MAX (state->remaining_width, 0);
           return BREAK_ALL_FIT;
         }
-      nt_glyph_string_free (glyphs);
+      if (glyphs != state->glyphs)
+        nt_glyph_string_free (glyphs);
     }
 
   orig_width = width;
@@ -1222,8 +1218,7 @@ retry_break:
     {
       if (state->remaining_width >= 0)
         {
-          state->remaining_width -= break_width + break_extra_width;
-          state->remaining_width = NT_MAX (state->remaining_width, 0);
+          state->remaining_width = (int) NT_MAX (state->remaining_width - break_width - break_extra_width, 0);
         }
 
       if (break_num_chars == item->num_chars)
@@ -1248,6 +1243,8 @@ retry_break:
                           (layout->text + item->offset));
           new_item = nt_item_split (item, length, break_num_chars);
           insert_run (line, state, new_item, break_glyphs, FALSE);
+          for (i = 0; i < break_num_chars; i++)
+            state->item_width -= state->log_widths[state->log_widths_offset + i];
           state->log_widths_offset += break_num_chars;
           return BREAK_SOME_FIT;
         }

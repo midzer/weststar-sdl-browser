@@ -22,7 +22,6 @@ extern "C" {
 #endif
 
 #define NS_PANGO_SCALE 1024
-#define NS_PANGO_PIXELS(d) (((int) (d) + 512) >> 10)
 #define NS_PANGO_PIXELS_FLOOR(d) (((int) (d)) >> 10)
 #define NS_PANGO_PIXELS_CEIL(d) (((int) (d) + 1023) >> 10)
 #define NS_PANGO_UNITS_FLOOR(d) ((d) & ~(NS_PANGO_SCALE - 1))
@@ -221,8 +220,6 @@ void ns_pango_font_description_set_variant       (NsPangoFontDescription *desc, 
 void ns_pango_font_description_set_absolute_size (NsPangoFontDescription *desc, double size);
 void ns_pango_font_description_set_size          (NsPangoFontDescription *desc, int size);
 void ns_pango_font_description_set_variations    (NsPangoFontDescription *desc, const char *variations);
-const char *ns_pango_font_description_get_family (const NsPangoFontDescription *desc);
-int  ns_pango_font_description_get_size          (const NsPangoFontDescription *desc);
 
 /* ---- attributes ------------------------------------------------------- */
 
@@ -285,11 +282,6 @@ int  ns_pango_font_metrics_get_ascent               (NsPangoFontMetrics *metrics
 int  ns_pango_font_metrics_get_descent              (NsPangoFontMetrics *metrics);
 int  ns_pango_font_metrics_get_height               (NsPangoFontMetrics *metrics);
 int  ns_pango_font_metrics_get_approximate_char_width (NsPangoFontMetrics *metrics);
-int  ns_pango_font_metrics_get_approximate_digit_width (NsPangoFontMetrics *metrics);
-int  ns_pango_font_metrics_get_underline_position   (NsPangoFontMetrics *metrics);
-int  ns_pango_font_metrics_get_underline_thickness  (NsPangoFontMetrics *metrics);
-int  ns_pango_font_metrics_get_strikethrough_position  (NsPangoFontMetrics *metrics);
-int  ns_pango_font_metrics_get_strikethrough_thickness (NsPangoFontMetrics *metrics);
 NsPangoFontMetrics *ns_pango_font_metrics_ref       (NsPangoFontMetrics *metrics);
 void ns_pango_font_metrics_unref                    (NsPangoFontMetrics *metrics);
 
@@ -316,7 +308,6 @@ NsPangoContext *ns_pango_layout_get_context (NsPangoLayout *layout);
 void ns_pango_layout_context_changed (NsPangoLayout *layout);
 
 void ns_pango_layout_set_text        (NsPangoLayout *layout, const char *text, int length);
-const char *ns_pango_layout_get_text (NsPangoLayout *layout);
 void ns_pango_layout_set_attributes  (NsPangoLayout *layout, NsPangoAttrList *attrs);
 void ns_pango_layout_set_font_description (NsPangoLayout *layout,
                                            const NsPangoFontDescription *desc);

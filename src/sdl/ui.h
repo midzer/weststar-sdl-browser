@@ -39,8 +39,6 @@ typedef struct {
 const NsUiTheme *ns_ui_theme(void);
 void             ns_ui_set_dark(gboolean dark);
 
-void ns_ui_set_source(gfx_t *g, NsColor c);
-
 /* Chrome text, in the chrome font at size_px UI units. Kerning and
  * ligatures are off, so a string is as wide as its characters together:
  * Nuklear places the caret by adding up character widths. */
