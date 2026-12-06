@@ -21,6 +21,18 @@ License, version 3 or later.
 
 ![Weststar 1.0.1 on Windows 11, playing a YouTube video](docs/screenshot.png)
 
+## Download
+
+The [releases page](https://github.com/nordstjernen-web/weststar-sdl-browser/releases)
+has, for each release:
+
+| File | For |
+|------|-----|
+| `weststar-<version>-windows-x64-setup.exe` | Windows 10 and 11: an installer for the current user, with Start menu and desktop shortcuts and an uninstaller; no administrator rights are asked for |
+| `weststar-<version>-x86_64.AppImage` | Linux on x86-64: one file with SDL 3 inside it; make it executable and run it. Built on Ubuntu 26.04, it needs a glibc at least that new |
+
+Or build it from the sources: see [Building](#building).
+
 ## Overview
 
 See [docs/porting-to-sdl.md](docs/porting-to-sdl.md) for the plan, what
@@ -83,22 +95,22 @@ What is deliberately **not** in Weststar 1.0:
 ## Size
 
 Lines of C in `src/` (counted with `wc -l`, so comments and blank lines
-included), on 28 November 2026:
+included), on 6 December 2026:
 
 | Part | Where | Lines |
 |------|-------|------:|
-| Page engine: HTML, CSS, layout, painting, JavaScript bindings, network | `src/*.c`, `src/*.h` | 216,806 |
-| Text layout and glyph rendering (nstext), with its Unicode tables | `src/text/` | 20,626 |
-| Platform layer over SDL: threads, event loop, files, system, crypto | `src/plat/` | 7,947 |
-| SDL shell: window, chrome, page view | `src/sdl/` | 6,542 |
-| 2D rasterizer | `src/gfx/` | 5,536 |
-| Audio | `src/audio/` | 3,685 |
-| Font finder (nsfc) | `src/fc/` | 3,060 |
-| Core library (nscore), with its Unicode tables and tests | `src/core/` | 19,715 |
-| Tests and benchmark | `src/*/tests/` | 2,260 |
-| **Total** | | **286,177** |
+| Page engine: HTML, CSS, layout, painting, JavaScript bindings, network | `src/*.c`, `src/*.h` | 234,390 |
+| Text layout and glyph rendering (nstext), with its Unicode tables | `src/text/` | 20,437 |
+| Platform layer over SDL: threads, event loop, files, system, crypto | `src/plat/` | 7,912 |
+| SDL shell: window, chrome, page view | `src/sdl/` | 6,710 |
+| 2D rasterizer | `src/gfx/` | 5,423 |
+| Audio | `src/audio/` | 5,512 |
+| Font finder (nsfc) | `src/fc/` | 2,945 |
+| Core library (nscore), with its Unicode tables and tests | `src/core/` | 19,735 |
+| Tests and benchmark | `src/*/tests/` | 2,293 |
+| **Total** | | **305,357** |
 
-Besides the C, `data/js/` holds 12,820 lines of JavaScript and CSS
+Besides the C, `data/js/` holds 13,323 lines of JavaScript and CSS
 (polyfills, the PDF viewer, internal pages). The vendored libraries below
 are not counted.
 
@@ -118,10 +130,12 @@ Libraries the build needs from the system:
 | zlib | gzip, deflate, PNG output |
 | libseccomp (Linux only) | the engine's system-call sandbox |
 
-Optional, used when found: libavif (AVIF images), libvorbisfile and
-libopusfile (Ogg audio), libbrotlidec and libzstd (compressed responses),
-Enchant (spell checking, `-Dspellcheck`; it brings its own GLib), and
-PDF.js (the PDF viewer; `-Dpdfjs`).
+Optional, used when found: libepoxy and glslang (WebGL, `-Dwebgl`), dav1d,
+libvpx and OpenH264 (AV1, VP9 and H.264 video; on Windows Media
+Foundation decodes them instead), libopus (Opus sound in video), libavif
+(AVIF images), libvorbisfile and libopusfile (Ogg audio), libbrotlidec and
+libzstd (compressed responses), Enchant (spell checking, `-Dspellcheck`;
+it brings its own GLib), and PDF.js (the PDF viewer; `-Dpdfjs`).
 
 Vendored in the tree or fetched by meson as subprojects:
 [lexbor](https://github.com/lexbor/lexbor) (HTML parsing, URLs),
@@ -207,8 +221,8 @@ page can.
 
 Keyboard: Ctrl+L / F6 address bar, Ctrl+F find, F3 / Ctrl+G next match,
 Alt+Left / Alt+Right back and forward, F5 / Ctrl+R reload, Ctrl+D
-bookmark, Ctrl+N new window, Ctrl+W close, Ctrl+Q quit, Ctrl+= / Ctrl+- /
-Ctrl+0 zoom, F11 full screen.
+bookmark, Ctrl+H history, Ctrl+S save the page, Ctrl+N new window, Ctrl+W
+close, Ctrl+Q quit, Ctrl+= / Ctrl+- / Ctrl+0 zoom, F11 full screen.
 
 Headless mode needs no display. It is Northstar's, without PDF export
 (`weststar --help` lists the options):
