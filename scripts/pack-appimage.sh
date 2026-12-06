@@ -94,27 +94,40 @@ is_system_lib() {
     return 1
 }
 
-# ldd lists the whole closure, so one pass over the executable is enough.
-ldd "$EXE" | awk '$2 == "=>" && $3 ~ /^\// {print $1, $3}' | sort -u |
-while read -r name path; do
-    is_system_lib "$name" && continue
-    cp -L "$path" "$APPDIR/usr/lib/$name"
-    chmod 644 "$APPDIR/usr/lib/$name"
-    patchelf --set-rpath '$ORIGIN' "$APPDIR/usr/lib/$name"
+# The libraries to bundle: what the executable needs, and what those need
+# in turn, stopping at each system library (what a system library needs
+# is the system's too). ldd tells where each name is found.
+ldd "$EXE" | awk '$2 == "=>" && $3 ~ /^\// {print $1, $3}' > "$WORK/resolved"
+needed() { patchelf --print-needed "$1"; }
+queue=$(needed "$EXE")
+while [ -n "$queue" ]; do
+    next=
+    for name in $queue; do
+        is_system_lib "$name" && continue
+        [ -e "$APPDIR/usr/lib/$name" ] && continue
+        path=$(awk -v n="$name" '$1 == n {print $2; exit}' "$WORK/resolved")
+        if [ -z "$path" ]; then
+            echo "pack-appimage: $name is needed and was not found" >&2
+            exit 1
+        fi
+        cp -L "$path" "$APPDIR/usr/lib/$name"
+        chmod 644 "$APPDIR/usr/lib/$name"
+        next="$next $(needed "$APPDIR/usr/lib/$name" | tr '\n' ' ')"
+        patchelf --set-rpath '$ORIGIN' "$APPDIR/usr/lib/$name"
+    done
+    queue=$next
 done
 patchelf --set-rpath '$ORIGIN/../lib' "$EXE"
 
-# Every library that is not the system's must now come from the AppDir.
-missing=$(ldd "$EXE" | awk '$2 == "=>" {print $1, $3}' |
-    while read -r name path; do
-        is_system_lib "$name" && continue
-        case "$path" in "$APPDIR"/usr/lib/*) ;; *) echo "$name => $path" ;; esac
-    done)
-if [ -n "$missing" ]; then
-    echo "pack-appimage: not found in the AppDir:" >&2
-    echo "$missing" >&2
-    exit 1
-fi
+# The loader must now take each of them from the AppDir.
+ldd "$EXE" | awk '$2 == "=>" {print $1, $3}' |
+while read -r name path; do
+    [ -e "$APPDIR/usr/lib/$name" ] || continue
+    if [ "$(readlink -f "$path")" != "$(readlink -f "$APPDIR/usr/lib/$name")" ]; then
+        echo "pack-appimage: $name is loaded from $path, not from the AppDir" >&2
+        exit 1
+    fi
+done
 echo "Bundled libraries:"
 ls "$APPDIR/usr/lib"
 
