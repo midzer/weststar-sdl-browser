@@ -176,6 +176,15 @@ test_integers(void)
             errno = 0;
             guint64 gu = g_ascii_strtoull(inputs[i], &e2, bases[b]);
             err2 = errno;
+#  ifdef __APPLE__
+            /* GLib asks the C library here, and macOS's strtoll sets
+             * EINVAL where no number was read, as POSIX lets it. glibc
+             * and nscore leave errno alone. */
+            if (err1 == EINVAL && e1 == inputs[i])
+                err1 = 0;
+            if (err2 == EINVAL && e2 == inputs[i])
+                err2 = 0;
+#  endif
             char want[160];
             snprintf(want, sizeof want, "%lld @%d e%d / %llu @%d e%d", (long long)gv,
                      (int)(e1 - inputs[i]), err1, (unsigned long long)gu,
