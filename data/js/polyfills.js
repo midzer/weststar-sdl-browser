@@ -6430,8 +6430,15 @@
             var bare = sel.replace(/"[^"]*"|'[^']*'/g, '');
             return /[|]/.test(bare.replace(/\|\||\|=/g, ''));
         }
+        /* This script runs in the page's realm for every frame: the
+           document to parse against is the calling script's own, which
+           for a frame of another origin is the only one it may use. */
+        function ownDocument() {
+            return (typeof __ndCallerDocument === 'function' &&
+                    __ndCallerDocument()) || document;
+        }
         function selectorParses(sel) {
-            try { document.querySelectorAll(sel); return true; }
+            try { ownDocument().querySelectorAll(sel); return true; }
             catch (e) { return false; }
         }
         function preludeSelectorValid(sel) {
@@ -6505,7 +6512,7 @@
                 if (nestedInStyleRule(this)) {
                     if (!preludeSelectorValid(v)) return;
                 } else {
-                    try { document.querySelectorAll(v); }
+                    try { ownDocument().querySelectorAll(v); }
                     catch (e) { return; }
                 }
                 this.__selector = v.replace(/^\s+|\s+$/g, '');
@@ -7098,7 +7105,7 @@
                 ar.__at = kw;
                 ar.__type = atType;
                 if (kw === 'font-face' || kw === 'page') {
-                    var holder = document.createElement('span');
+                    var holder = ownDocument().createElement('span');
                     try { holder.style.cssText = block; } catch (e) {}
                     ar.__holder = holder;
                     ar.__style = holder.style;
@@ -7125,7 +7132,7 @@
             r.__rules = split.nested ? parseRuleList(split.nested, sheet, r, namespaces) : [];
             r.__ruleList = makeList();
             syncList(r.__ruleList, r.__rules);
-            var holder = document.createElement('span');
+            var holder = ownDocument().createElement('span');
             try { holder.style.cssText = split.decls; } catch (e) {}
             r.__holder = holder;
             r.__style = holder.style;

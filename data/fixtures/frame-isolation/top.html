@@ -7,9 +7,14 @@
   another (http://frame.example/) and nested.html in a frame inside that
   one. The frames report what they could do as "name=value" messages; the
   page adds its own and prints each beside the value it must have.
+
+  DOM prototypes are shared by every frame, so a frame can replace a
+  method the page calls on its own nodes. A frame of another origin must
+  get nothing out of the node it is then handed.
 -->
 <p id="secret">page-secret</p>
 <input id="p">
+<div id="victim"><span>victim-text</span></div>
 <iframe id="s" src="http://page.example/same.html"></iframe>
 <iframe id="x" src="http://frame.example/cross.html"></iframe>
 <pre id="out"></pre>
@@ -29,7 +34,19 @@ var want = {
   'page: focusin relatedTarget, from the cross-origin frame': 'null',
   'cross: blur relatedTarget, to the page': 'null',
   'cross: activeElement, focus in the page': 'BODY#',
-  'nested: Function through a shared constructor runs in': 'nested-title'
+  'nested: Function through a shared constructor runs in': 'nested-title',
+  'cross: own DOM': 'changed B 2',
+  'cross: own style sheet rules': '2 red',
+  'cross: own handlers': 'attribute property listener',
+  'cross: own bound native in a promise job': 'true',
+  'page: own handler attribute': 'true',
+  'same: reads a page node handed to its replaced method': 'victim-text',
+  'cross: reads a page node handed to its replaced appendChild': 'threw SecurityError',
+  'cross: sets a handler attribute on that node': 'threw SecurityError',
+  'cross: binds a native function to that node': 'threw SecurityError',
+  'page: calls a native function the frame bound, on its node': 'threw SecurityError',
+  'cross: passes the call on to the method it replaced': 'threw SecurityError',
+  'page: the node after its calls into the methods the frame replaced': '<span>victim-text</span> null'
 };
 var got = {}, ready = {}, step = 0;
 function note(name, value) { got[name] = String(value); }
@@ -72,6 +89,25 @@ function next() {
     p.focus();
     p.blur();
     frame('x').contentWindow.postMessage('report', '*');
+    /* DOM methods are shared with every frame, and each frame has
+       replaced one: the page calls them on a node of its own. */
+    var victim = document.getElementById('victim');
+    victim.isVictim = true;
+    victim.hasChildNodes();
+    var bait = document.createElement('u');
+    bait.id = 'bait';
+    bait.isBait = true;
+    try { victim.appendChild(bait); } catch (e) {}
+    var called;
+    try { victim.contains(victim); called = 'called'; } catch (e) { called = 'threw ' + e.name; }
+    note('page: calls a native function the frame bound, on its node', called);
+    setTimeout(function () {
+      note('page: the node after its calls into the methods the frame replaced',
+           victim.innerHTML + ' ' + victim.getAttribute('onmouseover'));
+      victim.setAttribute('onclick', 'window.clicked = (window.clicked || 0) + 1');
+      victim.click();
+      note('page: own handler attribute', window.clicked === 1);
+    }, 500);
   }
 }
 

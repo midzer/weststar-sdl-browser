@@ -1,0 +1,271 @@
+--- a/quickjs.c
++++ b/quickjs.c
+@@ -362,6 +362,8 @@
+     BOOL in_out_of_memory : 8;
+ 
+     struct JSStackFrame *current_stack_frame;
++    /* the bound functions being called, innermost first */
++    struct JSBoundActivation *bound_activation;
+ 
+     JSInterruptHandler *interrupt_handler;
+     void *interrupt_opaque;
+@@ -709,7 +711,8 @@
+     uint8_t has_debug : 1;
+     uint8_t read_only_bytecode : 1;
+     uint8_t is_direct_or_indirect_eval : 1; /* used by JS_GetScriptOrModuleName() */
+-    /* XXX: 10 bits available */
++    uint8_t is_embedder_script : 1; /* see JS_MarkEmbedderScript() */
++    /* XXX: 9 bits available */
+     uint8_t *byte_code_buf; /* (self pointer) */
+     int byte_code_len;
+     JSAtom func_name;
+@@ -737,10 +740,20 @@
+ typedef struct JSBoundFunction {
+     JSValue func_obj;
+     JSValue this_val;
++    /* the realm whose script bound the function, as the embedder answered
++       (JS_SetBoundFunctionRealmFunc), or NULL */
++    JSContext *realm;
+     int argc;
+     JSValue argv[0];
+ } JSBoundFunction;
+ 
++/* A bound function being called: the frames above entry_sf run under it. */
++typedef struct JSBoundActivation {
++    struct JSBoundActivation *prev;
++    struct JSStackFrame *entry_sf;
++    JSContext *realm;
++} JSBoundActivation;
++
+ typedef enum JSIteratorKindEnum {
+     JS_ITERATOR_KIND_KEY,
+     JS_ITERATOR_KIND_VALUE,
+@@ -1186,6 +1199,10 @@
+ static JSValue js_call_bound_function(JSContext *ctx, JSValueConst func_obj,
+                                       JSValueConst this_obj,
+                                       int argc, JSValueConst *argv, int flags);
++static int (*js_native_call_guard)(JSContext *ctx, JSValueConst obj);
++static JSContext *(*js_bound_function_realm_func)(JSContext *ctx);
++static int js_native_call_denied(JSContext *ctx, JSValueConst this_obj,
++                                 int argc, JSValueConst *argv);
+ static JSValue JS_CallInternal(JSContext *ctx, JSValueConst func_obj,
+                                JSValueConst this_obj, JSValueConst new_target,
+                                int argc, JSValue *argv, int flags);
+@@ -6265,6 +6282,9 @@
+     JSValueConst *arg_buf;
+     int i;
+ 
++    if (unlikely(js_native_call_guard) &&
++        js_native_call_denied(ctx, this_val, argc, argv))
++        return JS_EXCEPTION;
+     /* XXX: could add the function on the stack for debug */
+     if (unlikely(argc < s->length)) {
+         arg_buf = alloca(sizeof(arg_buf[0]) * s->length);
+@@ -6535,6 +6555,8 @@
+     for(i = 0; i < bf->argc; i++) {
+         JS_FreeValueRT(rt, bf->argv[i]);
+     }
++    if (bf->realm)
++        JS_FreeContext(bf->realm);
+     js_free_rt(rt, bf);
+ }
+ 
+@@ -6549,6 +6571,8 @@
+     JS_MarkValue(rt, bf->this_val, mark_func);
+     for(i = 0; i < bf->argc; i++)
+         JS_MarkValue(rt, bf->argv[i], mark_func);
++    if (bf->realm)
++        mark_func(rt, &bf->realm->header);
+ }
+ 
+ static void js_for_in_iterator_finalizer(JSRuntime *rt, JSValue val)
+@@ -18250,6 +18274,9 @@
+     /* better to always check stack overflow */
+     if (js_check_stack_overflow(rt, sizeof(arg_buf[0]) * arg_count))
+         return JS_ThrowStackOverflow(ctx);
++    if (unlikely(js_native_call_guard) &&
++        js_native_call_denied(ctx, this_obj, argc, argv))
++        return JS_EXCEPTION;
+ 
+     prev_sf = rt->current_stack_frame;
+     sf->prev_frame = prev_sf;
+@@ -18366,9 +18393,12 @@
+                                       JSValueConst this_obj,
+                                       int argc, JSValueConst *argv, int flags)
+ {
++    JSRuntime *rt = ctx->rt;
+     JSObject *p;
+     JSBoundFunction *bf;
++    JSBoundActivation ba;
+     JSValueConst *arg_buf, new_target;
++    JSValue ret;
+     int arg_count, i;
+ 
+     p = JS_VALUE_GET_OBJ(func_obj);
+@@ -18383,16 +18413,22 @@
+     for(i = 0; i < argc; i++) {
+         arg_buf[bf->argc + i] = argv[i];
+     }
++    ba.prev = rt->bound_activation;
++    ba.entry_sf = rt->current_stack_frame;
++    ba.realm = bf->realm;
++    rt->bound_activation = &ba;
+     if (flags & JS_CALL_FLAG_CONSTRUCTOR) {
+         new_target = this_obj;
+         if (js_same_value(ctx, func_obj, new_target))
+             new_target = bf->func_obj;
+-        return JS_CallConstructor2(ctx, bf->func_obj, new_target,
+-                                   arg_count, arg_buf);
++        ret = JS_CallConstructor2(ctx, bf->func_obj, new_target,
++                                  arg_count, arg_buf);
+     } else {
+-        return JS_Call(ctx, bf->func_obj, bf->this_val,
+-                       arg_count, arg_buf);
++        ret = JS_Call(ctx, bf->func_obj, bf->this_val,
++                      arg_count, arg_buf);
+     }
++    rt->bound_activation = ba.prev;
++    return ret;
+ }
+ 
+ /* argument of OP_special_object */
+@@ -41411,6 +41447,126 @@
+     return NULL;
+ }
+ 
++/* The callers of the running native function, innermost first, for an
++ * embedder that decides by caller what a native function may do. cb is
++ * given the realm of each JS function on the stack, with
++ * JS_CALLER_EMBEDDER_SCRIPT set in flags when the function comes from a
++ * script marked with JS_MarkEmbedderScript(). A bound function being called
++ * is a caller too, placed between the functions it calls and those that
++ * called it: cb is given the realm recorded when it was bound, with
++ * JS_CALLER_BOUND_FUNCTION set, unless that realm is NULL. The walk stops
++ * when cb returns nonzero, and that value is returned; 0 otherwise. */
++#define JS_CALLER_EMBEDDER_SCRIPT (1 << 0)
++#define JS_CALLER_BOUND_FUNCTION  (1 << 1)
++
++int JS_VisitCallers(JSContext *ctx,
++                    int (*cb)(void *opaque, JSContext *realm, int flags),
++                    void *opaque)
++{
++    JSRuntime *rt = ctx->rt;
++    JSBoundActivation *ba = rt->bound_activation;
++    JSStackFrame *sf = rt->current_stack_frame;
++    int ret;
++
++    for (;;) {
++        JSObject *p;
++        while (ba && ba->entry_sf == sf) {
++            if (ba->realm) {
++                ret = cb(opaque, ba->realm, JS_CALLER_BOUND_FUNCTION);
++                if (ret)
++                    return ret;
++            }
++            ba = ba->prev;
++        }
++        if (!sf)
++            break;
++        if (JS_VALUE_GET_TAG(sf->cur_func) == JS_TAG_OBJECT) {
++            p = JS_VALUE_GET_OBJ(sf->cur_func);
++            switch (p->class_id) {
++            case JS_CLASS_BYTECODE_FUNCTION:
++            case JS_CLASS_GENERATOR_FUNCTION:
++            case JS_CLASS_ASYNC_FUNCTION:
++            case JS_CLASS_ASYNC_GENERATOR_FUNCTION:
++                ret = cb(opaque, p->u.func.function_bytecode->realm,
++                         p->u.func.function_bytecode->is_embedder_script
++                             ? JS_CALLER_EMBEDDER_SCRIPT : 0);
++                if (ret)
++                    return ret;
++                break;
++            default:
++                break;
++            }
++        }
++        sf = sf->prev_frame;
++    }
++    return 0;
++}
++
++static void js_mark_embedder_bytecode(JSFunctionBytecode *b)
++{
++    int i;
++    if (b->is_embedder_script)
++        return;
++    b->is_embedder_script = 1;
++    for (i = 0; i < b->cpool_count; i++) {
++        if (JS_VALUE_GET_TAG(b->cpool[i]) == JS_TAG_FUNCTION_BYTECODE)
++            js_mark_embedder_bytecode(JS_VALUE_GET_PTR(b->cpool[i]));
++    }
++}
++
++/* Marks a compiled script (the value JS_Eval() returns with
++ * JS_EVAL_FLAG_COMPILE_ONLY, or JS_ReadObject() for bytecode), and every
++ * function defined in it, as the embedder's own code rather than a
++ * page's: JS_VisitCallers() reports it. The mark is not written by
++ * JS_WriteObject(). */
++void JS_MarkEmbedderScript(JSContext *ctx, JSValueConst val)
++{
++    (void)ctx;
++    if (JS_VALUE_GET_TAG(val) == JS_TAG_FUNCTION_BYTECODE)
++        js_mark_embedder_bytecode(JS_VALUE_GET_PTR(val));
++}
++
++/* Asks the embedder, when a function is bound, which realm's script binds
++ * it. The answer is what JS_VisitCallers() later reports for a call of the
++ * bound function, which can come with none of that script on the stack (a
++ * timer, a promise job, an event). */
++void JS_SetBoundFunctionRealmFunc(JSContext *(*cb)(JSContext *ctx))
++{
++    js_bound_function_realm_func = cb;
++}
++
++/* Embedder veto on calling a native function with an object of class
++ * class_id as its receiver or as one of its arguments. Realms that share
++ * objects (browser frames) share their native functions too, so a realm
++ * that got hold of another's object could otherwise use it through them.
++ * cb returns nonzero to let the call go ahead, or 0 with an exception
++ * pending to refuse it. */
++static JSClassID js_native_call_guard_class;
++
++void JS_SetNativeCallGuard(JSClassID class_id,
++                           int (*cb)(JSContext *ctx, JSValueConst obj))
++{
++    js_native_call_guard_class = class_id;
++    js_native_call_guard = cb;
++}
++
++static int js_native_call_denied(JSContext *ctx, JSValueConst this_obj,
++                                 int argc, JSValueConst *argv)
++{
++    int i;
++    if (JS_VALUE_GET_TAG(this_obj) == JS_TAG_OBJECT &&
++        JS_VALUE_GET_OBJ(this_obj)->class_id == js_native_call_guard_class &&
++        !js_native_call_guard(ctx, this_obj))
++        return 1;
++    for (i = 0; i < argc; i++) {
++        if (JS_VALUE_GET_TAG(argv[i]) == JS_TAG_OBJECT &&
++            JS_VALUE_GET_OBJ(argv[i])->class_id == js_native_call_guard_class &&
++            !js_native_call_guard(ctx, argv[i]))
++            return 1;
++    }
++    return 0;
++}
++
+ static int js_cross_realm_compile_denied(JSContext *ctx)
+ {
+     JSContext *caller;
+@@ -42851,6 +43007,12 @@
+     for(i = 0; i < arg_count; i++) {
+         bf->argv[i] = JS_DupValue(ctx, argv[i + 1]);
+     }
++    bf->realm = NULL;
++    if (js_bound_function_realm_func) {
++        JSContext *binder = js_bound_function_realm_func(ctx);
++        if (binder)
++            bf->realm = JS_DupContext(binder);
++    }
+     p->u.bound_function = bf;
+ 
+     /* XXX: the spec could be simpler by only using GetOwnProperty */

@@ -27,5 +27,14 @@ addEventListener('message', function (e) {
   note('own activeElement', a ? a.tagName + '#' + a.id : a);
   parent.postMessage('next', '*');
 });
+/* A frame of the page's origin may use the page's nodes however it got them. */
+var hasChildNodes = Node.prototype.hasChildNodes;
+Node.prototype.hasChildNodes = function () {
+  if (this.isVictim)
+    attempt('reads a page node handed to its replaced method', function () {
+      return this.firstChild.textContent;
+    }.bind(this));
+  return hasChildNodes.call(this);
+};
 parent.postMessage('ready:same', '*');
 </script>

@@ -181,6 +181,18 @@ disables the suite.
   another origin. A frame counts as the page's origin only when every
   frame around it does (`ns_js_frame_origin_key()`); this decides, among
   others, whose `Function` a shared constructor may compile in.
+- A node is usable only by script of its document's origin. Frames share
+  the page's DOM objects, so the engine asks before every native function
+  call that has a node as receiver or argument (`JS_SetNativeCallGuard()`,
+  from the native-call-guard patch), and `ns_js_script_reaches_node()`
+  refuses with a `SecurityError` when the innermost script on the stack
+  is of another origin than the node's document. The browser's own
+  script (polyfills and helpers, marked with `JS_MarkEmbedderScript()`)
+  is passed over, and a bound function counts as the script that bound
+  it, so a call from a timer, a promise job or the other document's own
+  code is attributed too. An event-handler attribute is compiled only
+  when the script behind the event or the property read is of the
+  element's origin.
 - `sandbox` is enforced and intersected down nested frames:
   `allow-scripts`, `allow-same-origin` (storage throws, cookies empty),
   `allow-forms`, `allow-modals` and `allow-popups`.
@@ -247,8 +259,24 @@ from memory.
   renderbuffers and immutable textures are left to the driver.
 - **No process isolation** between pages, or between a page and the
   browser.
-- **Frame isolation is JS-level.** Frames share the page's runtime and
-  DOM prototypes. The engine keeps one current URL, so `location` read
+- **Frame isolation is JS-level.** Frames share the page's runtime, and
+  the DOM prototypes, constructors and other platform objects are the
+  page's objects in every frame, whatever its origin. A frame of another
+  origin cannot use the page's nodes (above), but it can still replace a
+  method on a shared prototype: the page then runs the frame's function,
+  which sees the arguments that are not nodes, chooses the return value
+  and can make the call fail (a replacement that passes the call on is
+  refused as well, so such a frame breaks the page's calls to that
+  method). It can also add to or change the shared objects themselves,
+  and a function of the page that it gets hold of runs as the page.
+  The node check does not cover nodes outside the page's tree, which
+  have no document to compare with; plain properties script has put on
+  a node object; objects made from a node (style declarations, token
+  lists, collections); a native function the engine calls with no
+  script on the stack; or a node that the browser's own script was
+  handed and uses later, from a callback of its own. Giving frames of another origin their own
+  prototypes is what would close these.
+  The engine keeps one current URL, so `location` read
   from a page callback during a frame's turn can report the frame's URL,
   and a frame's `performance` entries include the page's.
 - **`style-src` is not enforced** for parser-inserted `<link>`,
