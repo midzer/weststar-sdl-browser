@@ -1,0 +1,176 @@
+name: macos
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'LICENSE'
+  pull_request:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'LICENSE'
+  workflow_dispatch:
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: clang on macos-${{ matrix.macos }}
+    runs-on: macos-${{ matrix.macos }}
+    timeout-minutes: 45
+
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+      HOMEBREW_NO_INSTALL_CLEANUP: '1'
+      HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: '1'
+      NS_ALLOW_ROOT: '1'
+
+    strategy:
+      fail-fast: false
+      matrix:
+        macos: ['26']
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # SDL 3 for the window, and the libraries the engine links. Homebrew's
+      # curl and OpenSSL are not linked into its prefix, so pkg-config is
+      # told where they are. No GTK, Cairo or Pango.
+      - name: Install build dependencies (Homebrew)
+        run: |
+          brew install meson ninja pkg-config ccache sdl3 curl openssl@3 \
+              harfbuzz fribidi fontconfig freetype sqlite brotli zstd \
+              libavif opusfile libvorbis opus libepoxy glslang dav1d libvpx
+          echo "PKG_CONFIG_PATH=$(brew --prefix curl)/lib/pkgconfig:$(brew --prefix openssl@3)/lib/pkgconfig:$(brew --prefix sqlite)/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}" >> "$GITHUB_ENV"
+
+      - name: Restore ccache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/Library/Caches/ccache
+          key: ccache-macos-${{ matrix.macos }}-${{ github.sha }}
+          restore-keys: |
+            ccache-macos-${{ matrix.macos }}-
+
+      - name: Configure ccache
+        run: |
+          ccache --max-size=400M
+          ccache --zero-stats
+
+      - name: Show toolchain versions
+        run: |
+          clang --version
+          meson --version
+          ninja --version
+          pkg-config --modversion sdl3 libcurl harfbuzz freetype2
+
+      - name: Configure and build
+        run: |
+          set -o pipefail
+          export CC="ccache clang"
+          # Pull requests build without LTO (faster to link); pushes to main
+          # keep the release configuration with LTO.
+          lto=true; [ "$GITHUB_EVENT_NAME" = pull_request ] && lto=false
+          meson setup builddir -Db_lto=$lto -Dpdfjs=disabled 2>&1 | tee build.log
+          meson compile -C builddir 2>&1 | tee -a build.log
+
+      - name: Publish the build log on failure
+        if: failure() && hashFiles('build.log') != ''
+        run: |
+          {
+            echo '## macOS build log (last 200 lines)'
+            echo
+            echo '```'
+            tail -200 build.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: ccache stats
+        if: always()
+        run: ccache --show-stats
+
+      - name: gfx, nsfc, SDL layer, nscore and text tests
+        run: |
+          mkdir -p gfx-test-out
+          GFX_TEST_OUT="$PWD/gfx-test-out" meson test -C builddir \
+            --suite gfx --suite nsfc --suite plat --suite nscore --suite text --print-errorlogs
+
+      - name: Upload the gfx test images
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gfx-test-macos
+          path: gfx-test-out
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: No GTK, Cairo or Pango in the binary
+        run: |
+          test -x builddir/src/sdl/weststar
+          file builddir/src/sdl/weststar
+          otool -L builddir/src/sdl/weststar
+          ! otool -L builddir/src/sdl/weststar | grep -i -E 'libgtk|libgdk|libcairo|libpixman|libpango'
+          otool -L builddir/src/sdl/weststar | grep -i libSDL3
+
+      - name: Headless smoke (about:start)
+        run: |
+          set -o pipefail
+          ./builddir/src/sdl/weststar --headless --dump=text about:start > about.txt
+          head -3 about.txt
+          grep -q 'Search duckduckgo.com' about.txt
+
+      - name: Headless JavaScript smoke
+        run: |
+          set -o pipefail
+          ./builddir/src/sdl/weststar --headless --dump=text --settle-ms=300 \
+            'data:text/html,<p id="a">before</p><script>var a=document.getElementById("a");a.textContent="js-ok "+(6*7);setTimeout(function(){a.textContent+=" timer-ok"},50);</script>' \
+            > js.txt
+          cat js.txt
+          grep -q 'js-ok 42 timer-ok' js.txt
+
+      - name: Canvas 2D smoke
+        run: |
+          set -o pipefail
+          ./builddir/src/sdl/weststar --headless --dump=text --settle-ms=500 \
+            "file://$PWD/data/fixtures/canvas-2d.html" > canvas.txt
+          grep -E '^(PASS|FAIL)' canvas.txt
+          grep -q 'PASS toDataURL' canvas.txt
+          ! grep -q '^FAIL' canvas.txt
+
+      - name: Web Crypto checks
+        run: |
+          set -o pipefail
+          ./builddir/src/sdl/weststar --headless --dump=text --settle-ms=3000 \
+            "file://$PWD/data/fixtures/webcrypto.html" > webcrypto.txt
+          grep -q '^PASS' webcrypto.txt
+          ! grep -q '^FAIL' webcrypto.txt
+          grep -q '^END' webcrypto.txt
+
+      - name: Upload the build log
+        if: always() && hashFiles('build.log') != ''
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: build-log-macos-${{ matrix.macos }}
+          path: build.log
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Upload the weststar binary
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: weststar-macos-${{ matrix.macos }}
+          path: builddir/src/sdl/weststar
+          if-no-files-found: error
+          retention-days: 14

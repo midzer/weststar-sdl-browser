@@ -167,7 +167,9 @@ test_files(const char *dir)
     CHECK(ns_fs_read_link("/nonexistent/link") == NULL);
 
     /* The Downloads folder the user chose; the last line that names one
-     * counts, and one that is not a path does not. */
+     * counts, and one that is not a path does not. macOS has no XDG
+     * folders: there the folder is the one SDL names. */
+#  ifndef __APPLE__
     SDL_snprintf(config, sizeof config, "%s/user-dirs.dirs", dir);
     CHECK(ns_fs_set_contents(config,
         "# comment\n"
@@ -180,6 +182,9 @@ test_files(const char *dir)
     char want[1024];
     SDL_snprintf(want, sizeof want, "%s/Hentet", ns_fs_home_dir());
     CHECK(downloads && !strcmp(downloads, want));
+#  else
+    (void)config;
+#  endif
 #else
     (void)dir;
 #endif
