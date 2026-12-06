@@ -175,6 +175,12 @@ disables the suite.
   (`ns_js_calling_realm()`), so handlers, promise jobs, `postMessage`
   sources and named frame access run against the caller's own frame. A
   frame whose document was replaced has its old realm treated as opaque.
+- Focus does not carry nodes across a frame's edge: `document.activeElement`
+  is the frame element while the focus is inside a frame, and an event's
+  `relatedTarget` is `null` when the other node is in a document of
+  another origin. A frame counts as the page's origin only when every
+  frame around it does (`ns_js_frame_origin_key()`); this decides, among
+  others, whose `Function` a shared constructor may compile in.
 - `sandbox` is enforced and intersected down nested frames:
   `allow-scripts`, `allow-same-origin` (storage throws, cookies empty),
   `allow-forms`, `allow-modals` and `allow-popups`.

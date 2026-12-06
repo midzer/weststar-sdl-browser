@@ -1,0 +1,31 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>same-title</title>
+<p id="t">same-text</p>
+<input id="i">
+<script>
+function note(name, value) { parent.postMessage('same: ' + name + '=' + value, '*'); }
+function attempt(name, fn) {
+  var v;
+  try { v = fn(); } catch (e) { v = 'threw ' + e.name; }
+  note(name, v);
+}
+attempt('reads the page', function () {
+  return parent.document.title + ' ' +
+         parent.document.getElementById('secret').textContent;
+});
+attempt('appends to the page', function () {
+  var el = parent.document.createElement('span');
+  el.id = 'from-same';
+  parent.document.body.appendChild(el);
+  return parent.document.getElementById('from-same') === el;
+});
+addEventListener('message', function (e) {
+  if (e.data !== 'focus') return;
+  document.getElementById('i').focus();
+  var a = document.activeElement;
+  note('own activeElement', a ? a.tagName + '#' + a.id : a);
+  parent.postMessage('next', '*');
+});
+parent.postMessage('ready:same', '*');
+</script>
