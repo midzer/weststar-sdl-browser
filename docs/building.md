@@ -594,10 +594,12 @@ and tested as CI builds and tests main, and makes:
 | File | From |
 |------|------|
 | `weststar-<version>-windows-x64.zip` | the UCRT64 build, its DLLs, `etc/fonts`, the CA certificates, `share/weststar` (translations, Safe Browsing list) |
+| `weststar-<version>-windows-x64-setup.exe` | the same folder as a per-user NSIS installer (`data/installer/weststar.nsi`): Start menu and desktop shortcuts, registered as a browser, an uninstaller; no administrator rights |
 | `weststar-<version>-windows-xp-i686.zip` | the Windows XP build (`scripts/winxp-i686.ini`), with `share/weststar` |
 | `weststar-<version>-linux-x86_64.tar.gz` | the portable profile (Mbed TLS, nsfc, certificates and DejaVu compiled in), installed under one folder; `README-linux.txt` lists the system libraries it needs |
+| `weststar-<version>-x86_64.AppImage` | the same build as an AppImage (`scripts/pack-appimage.sh`), with SDL 3 and the other libraries a desktop may lack inside it; it needs a glibc as new as Ubuntu 26.04's |
 | `weststar-<version>-source.tar.xz` | `meson dist --include-subprojects`: the sources with the subprojects a default build fetches, to build offline against the system's libraries |
-| `SHA256SUMS` | the checksums of the four |
+| `SHA256SUMS` | the checksums of the six |
 
 Each archive also holds `LICENSE`, `THIRD-PARTY-LICENSES.md` and
 `README.md`. To cut a release:

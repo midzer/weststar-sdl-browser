@@ -464,12 +464,29 @@ jobs:
           ./unpacked/"$name"/bin/weststar --headless --dump=text about:start > unpacked.txt
           grep -q 'Search duckduckgo.com' unpacked.txt
 
+      # The same build as an AppImage, with SDL 3 and the other libraries
+      # a desktop may lack inside it (scripts/pack-appimage.sh). Run
+      # unpacked, as the runner has no FUSE to mount it with.
+      - name: AppImage
+        if: inputs.release_version != ''
+        env:
+          VERSION: ${{ inputs.release_version }}
+        run: |
+          set -o pipefail
+          sudo apt-get install -y --no-install-recommends patchelf curl file
+          appimage="weststar-$VERSION-x86_64.AppImage"
+          scripts/pack-appimage.sh "weststar-$VERSION-linux-x86_64" "$appimage"
+          ./"$appimage" --appimage-extract-and-run --headless --dump=text about:start > appimage.txt
+          grep -q 'Search duckduckgo.com' appimage.txt
+
       - name: Upload the release archive
         if: inputs.release_version != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-linux-x86_64
-          path: weststar-*-linux-x86_64.tar.gz
+          path: |
+            weststar-*-linux-x86_64.tar.gz
+            weststar-*-x86_64.AppImage
           if-no-files-found: error
           compression-level: 0
           retention-days: 7

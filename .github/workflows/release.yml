@@ -9,10 +9,12 @@ name: release
 # The binaries are built by the windows and linux workflows themselves,
 # called with the version to package, so a release is built and tested
 # exactly as CI builds and tests main:
-#   weststar-<version>-windows-x64.zip       windows.yml, build (UCRT64)
-#   weststar-<version>-windows-xp-i686.zip   windows.yml, winxp
-#   weststar-<version>-linux-x86_64.tar.gz   linux.yml, portable
-#   weststar-<version>-source.tar.xz         meson dist, below
+#   weststar-<version>-windows-x64.zip         windows.yml, build (UCRT64)
+#   weststar-<version>-windows-x64-setup.exe   the same, as an installer
+#   weststar-<version>-windows-xp-i686.zip     windows.yml, winxp
+#   weststar-<version>-linux-x86_64.tar.gz     linux.yml, portable
+#   weststar-<version>-x86_64.AppImage         the same, as an AppImage
+#   weststar-<version>-source.tar.xz           meson dist, below
 #   SHA256SUMS
 
 on:
@@ -157,7 +159,7 @@ jobs:
       - name: SHA256SUMS
         working-directory: dist
         run: |
-          for f in windows-x64.zip windows-xp-i686.zip linux-x86_64.tar.gz source.tar.xz; do
+          for f in windows-x64.zip windows-x64-setup.exe windows-xp-i686.zip linux-x86_64.tar.gz x86_64.AppImage source.tar.xz; do
             test -f "weststar-$VERSION-$f"
           done
           sha256sum weststar-* > SHA256SUMS
