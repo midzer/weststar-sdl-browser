@@ -46,12 +46,52 @@ var want = {
   'cross: binds a native function to that node': 'threw SecurityError',
   'page: calls a native function the frame bound, on its node': 'threw SecurityError',
   'cross: passes the call on to the method it replaced': 'threw SecurityError',
-  'page: the node after its calls into the methods the frame replaced': '<span>victim-text</span> null'
+  'page: the node after its calls into the methods the frame replaced': '<span>victim-text</span> null',
+  'page: a script appended to the same-origin frame element runs in': 'page-title',
+  'page: a handler on a node appended to the same-origin frame element runs in': 'page-title',
+  'page: a javascript: link appended to the same-origin frame element runs in': 'page-title',
+  'page: a script appended to the cross-origin frame element runs in': 'page-title',
+  'page: a handler on a node appended to the cross-origin frame element runs in': 'page-title',
+  'page: a javascript: link appended to the cross-origin frame element runs in': 'page-title'
 };
 var got = {}, ready = {}, step = 0;
 function note(name, value) { got[name] = String(value); }
 function tag(n) { return n ? n.tagName + '#' + n.id : String(n); }
 function frame(id) { return document.getElementById(id); }
+
+/* A frame element and the nodes a script appends to it are of the
+   document the frame element is in, not of the document in the frame:
+   their code runs as the page, whatever the frame's origin. */
+function appendToFrameElement(f, which) {
+  function runsIn(what) {
+    var name = 'page: ' + what + ' appended to the ' + which +
+               ' frame element runs in';
+    return "parent.postMessage('" + name + "=' + document.title, '*')";
+  }
+  function run(what, fn) {
+    try { fn(); } catch (e) {
+      note('page: ' + what + ' appended to the ' + which +
+           ' frame element runs in', 'threw ' + e.name);
+    }
+  }
+  run('a script', function () {
+    var s = document.createElement('script');
+    s.textContent = runsIn('a script');
+    f.appendChild(s);
+  });
+  run('a handler on a node', function () {
+    var d = document.createElement('div');
+    d.setAttribute('onclick', runsIn('a handler on a node'));
+    f.appendChild(d);
+    d.click();
+  });
+  run('a javascript: link', function () {
+    var a = document.createElement('a');
+    a.href = 'javascript:void(' + runsIn('a javascript: link') + ')';
+    f.appendChild(a);
+    a.click();
+  });
+}
 
 function next() {
   step++;
@@ -71,6 +111,8 @@ function next() {
     var x;
     try { x = frame('x').contentDocument; } catch (e) { x = e.name; }
     note('page: contentDocument of the cross-origin frame', x);
+    appendToFrameElement(frame('s'), 'same-origin');
+    appendToFrameElement(frame('x'), 'cross-origin');
     frame('s').contentWindow.postMessage('focus', '*');
   } else if (step === 2) {
     note('page: activeElement, focus in the same-origin frame',

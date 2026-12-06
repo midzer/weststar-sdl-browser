@@ -924,8 +924,10 @@ collect_stylesheets_walk(ns_node *n, const char *base_url,
         (nm[0] == 'f' && strcmp(nm, "frame") == 0) ||
         (nm[0] == 'o' && strcmp(nm, "object") == 0)) {
         sheet_run_flush(cc);
+        /* Only the frame's document is at the frame's URL; the frame
+         * element's other children are of the document it is in. */
         const char *furl = ns_element_get_attr(n, "data-nd-frame-url");
-        if (furl && *furl) base_url = furl;
+        const char *frame_base = furl && *furl ? furl : base_url;
         gboolean has_doc = FALSE;
         for (const ns_node *c = n->first_child; c; c = c->next_sibling)
             if (c->kind == NS_NODE_DOCUMENT) { has_doc = TRUE; break; }
@@ -938,8 +940,11 @@ collect_stylesheets_walk(ns_node *n, const char *base_url,
             sheet_note_documents(cc);
             const ns_node *outer_doc = cc->doc;
             for (ns_node *c = n->first_child; c; c = c->next_sibling) {
-                if (c->kind == NS_NODE_DOCUMENT) cc->doc = c;
-                collect_stylesheets_walk(c, base_url, cc, depth + 1);
+                gboolean frame_doc = c->kind == NS_NODE_DOCUMENT &&
+                                     !(c->flags & NS_NODE_FRAGMENT);
+                if (frame_doc) cc->doc = c;
+                collect_stylesheets_walk(c, frame_doc ? frame_base : base_url,
+                                         cc, depth + 1);
                 sheet_run_flush(cc);
                 sheet_note_documents(cc);
                 cc->doc = outer_doc;
@@ -1278,13 +1283,10 @@ on_image_fetch_done(NsTask *result, gpointer user_data)
 static const char *
 engine_node_frame_base(const ns_node *n, const char *dflt)
 {
-    for (const ns_node *p = n ? n->parent : NULL; p; p = p->parent) {
-        if (ns_node_is_tag(p, NS_TAG_IFRAME) ||
-            ns_node_is_tag(p, NS_TAG_FRAME) ||
-            ns_node_is_tag(p, NS_TAG_OBJECT)) {
-            const char *fu = ns_element_get_attr(p, "data-nd-frame-url");
-            if (fu && *fu) return fu;
-        }
+    for (const ns_node *f = ns_node_enclosing_frame(n); f;
+         f = ns_node_enclosing_frame(f)) {
+        const char *fu = ns_element_get_attr(f, "data-nd-frame-url");
+        if (fu && *fu) return fu;
     }
     return dflt;
 }

@@ -456,6 +456,7 @@ static JSValue ns_call_on_handler(ns_js *js, JSValue handler,
                                   JSValue event, gboolean window_like,
                                   gboolean *special_cancel);
 static JSContext *ns_js_node_realm_context(ns_js *js, const ns_node *node);
+static JSContext *ns_js_frame_realm(ns_js *js, const ns_node *frame);
 static ns_node *ns_iframe_document_node(const ns_node *iframe);
 static void    ns_target_dispatch_with_event(JSContext *ctx, JSValueConst obj,
                                              const char *type,
@@ -1831,7 +1832,7 @@ ns_timer_fire_impl(gpointer data)
     }
     JSContext *callback_ctx = t->ctx ? t->ctx : js->ctx;
     if (timer_frame) {
-        JSContext *current_realm = ns_js_node_realm_context(js, timer_frame);
+        JSContext *current_realm = ns_js_frame_realm(js, timer_frame);
         if (current_realm) callback_ctx = current_realm;
     }
     JSContext *previous_ctx = js->ctx;
@@ -10843,7 +10844,7 @@ ns_cam_caller_may_use(ns_js *js, JSContext *ctx)
         while (g_hash_table_iter_next(&it, &iframe, &fctx))
             if (fctx == caller) { frame = iframe; break; }
     }
-    for (const ns_node *f = frame; f; f = ns_js_node_frame(f->parent)) {
+    for (const ns_node *f = frame; f; f = ns_js_node_frame(f)) {
         if (ns_element_get_attr(f, "data-nd-frame-opaque")) return FALSE;
         const char *fu = ns_element_get_attr(f, "data-nd-frame-url");
         g_autofree char *fo = fu ? ns_url_origin_from(fu) : NULL;
@@ -30827,7 +30828,7 @@ ns_js_run_animation_frame_body(ns_js *js)
         gboolean frame_connected = !e->frame ||
             ns_node_root(e->frame) == ns_node_root(js->current_doc);
         JSContext *current_realm = e->frame
-            ? ns_js_node_realm_context(js, e->frame) : NULL;
+            ? ns_js_frame_realm(js, e->frame) : NULL;
         JSContext *callback_ctx = current_realm ? current_realm
             : (e->ctx ? e->ctx : js->ctx);
         if (!frame_connected) {
@@ -36348,9 +36349,7 @@ ns_js_frame_viewport_size(JSContext *ctx, ns_node *frame, double *w, double *h)
 static void
 ns_js_viewport_size_for(JSContext *ctx, const ns_node *n, double *w, double *h)
 {
-    ns_node *frame = n ? ns_js_node_frame(n) : NULL;
-    if (frame == n) frame = NULL;
-    ns_js_frame_viewport_size(ctx, frame, w, h);
+    ns_js_frame_viewport_size(ctx, ns_js_node_frame(n), w, h);
 }
 
 /* clientWidth: padding-box width; the viewport width for the root element. */
@@ -44237,8 +44236,9 @@ ns_js_set_checkedness(ns_js *js, ns_node *n, gboolean checked)
 static const ns_node *
 ns_node_owner_iframe(const ns_node *n)
 {
-    for (const ns_node *p = n ? n->parent : NULL; p; p = p->parent)
-        if (ns_node_is_tag(p, NS_TAG_IFRAME)) return p;
+    for (const ns_node *f = ns_node_enclosing_frame(n); f;
+         f = ns_node_enclosing_frame(f))
+        if (ns_node_is_tag(f, NS_TAG_IFRAME)) return f;
     return NULL;
 }
 
@@ -44907,35 +44907,35 @@ typedef struct ns_js_image_load {
 static const char *
 ns_js_node_doc_base(ns_js *js, const ns_node *el)
 {
-    for (const ns_node *p = el ? el->parent : NULL; p; p = p->parent) {
-        if (ns_node_is_tag(p, NS_TAG_IFRAME) ||
-            ns_node_is_tag(p, NS_TAG_FRAME) ||
-            ns_node_is_tag(p, NS_TAG_OBJECT)) {
-            const char *fu = ns_element_get_attr(p, "data-nd-frame-url");
-            if (fu && *fu) return fu;
-        }
+    for (const ns_node *f = ns_node_enclosing_frame(el); f;
+         f = ns_node_enclosing_frame(f)) {
+        const char *fu = ns_element_get_attr(f, "data-nd-frame-url");
+        if (fu && *fu) return fu;
     }
     return js ? js->current_url : NULL;
 }
 
+/* The frame element whose document contains node.  A frame element and its
+ * own children are nodes of the embedding document, not of the framed one. */
 static ns_node *
 ns_js_node_frame(const ns_node *node)
 {
-    for (const ns_node *p = node; p; p = p->parent)
-        if (ns_node_is_tag(p, NS_TAG_IFRAME) ||
-            ns_node_is_tag(p, NS_TAG_FRAME) ||
-            ns_node_is_tag(p, NS_TAG_OBJECT))
-            return (ns_node *)p;
-    return NULL;
+    return ns_node_enclosing_frame(node);
+}
+
+/* JS realm of a frame element's document, or NULL when it has none. */
+static JSContext *
+ns_js_frame_realm(ns_js *js, const ns_node *frame)
+{
+    return js && js->frame_contexts && frame
+        ? g_hash_table_lookup(js->frame_contexts, frame) : NULL;
 }
 
 /* JS realm of the frame containing node, or NULL when not in a frame with a realm. */
 static JSContext *
 ns_js_node_realm_context(ns_js *js, const ns_node *node)
 {
-    ns_node *frame = ns_js_node_frame(node);
-    return js && js->frame_contexts && frame
-        ? g_hash_table_lookup(js->frame_contexts, frame) : NULL;
+    return ns_js_frame_realm(js, ns_js_node_frame(node));
 }
 
 /* The realm an element's own inline code (event handler attributes,
@@ -44958,10 +44958,8 @@ ns_js_handler_realm(ns_js *js, const ns_node *n)
 {
     if (!js || !n) return NULL;
     JSContext *main_ctx = js->main_realm_ctx ? js->main_realm_ctx : js->ctx;
-    ns_node *frame = ns_js_node_frame(n->parent);
-    if (frame)
-        return js->frame_contexts
-            ? g_hash_table_lookup(js->frame_contexts, frame) : NULL;
+    ns_node *frame = ns_js_node_frame(n);
+    if (frame) return ns_js_frame_realm(js, frame);
     if (!js->frame_ctxs || js->frame_ctxs->len == 0 ||
         (js->main_document && ns_node_root(n) == js->main_document))
         return main_ctx;
@@ -44980,7 +44978,7 @@ static const ns_csp *
 ns_js_handler_csp(ns_js *js, const ns_node *n, JSContext *hctx)
 {
     JSContext *main_ctx = js->main_realm_ctx ? js->main_realm_ctx : js->ctx;
-    if (hctx && hctx != main_ctx && n && !ns_js_node_frame(n->parent) &&
+    if (hctx && hctx != main_ctx && n && !ns_js_node_frame(n) &&
         js->frame_contexts) {
         GHashTableIter it;
         gpointer iframe, fctx;
@@ -47490,7 +47488,7 @@ ns_iframe_is_cross_origin(ns_js *js, const ns_node *iframe)
     /* An iframe in the page itself is compared with the page's origin;
      * js->current_url is the running frame's URL while frame scripts run
      * and must not decide this. */
-    gboolean nested = ns_js_node_frame(iframe->parent) != NULL;
+    gboolean nested = ns_js_node_frame(iframe) != NULL;
     if (!nested && js && js->document_origin) {
         g_autofree char *fo = ns_url_origin_from(frame_url);
         return !ns_origin_equal(fo, js->document_origin);
@@ -47518,7 +47516,7 @@ ns_js_page_origin_key(ns_js *js)
 static char *
 ns_js_frame_origin_key(ns_js *js, const ns_node *frame)
 {
-    for (const ns_node *f = frame; f; f = ns_js_node_frame(f->parent)) {
+    for (const ns_node *f = frame; f; f = ns_js_node_frame(f)) {
         if (!ns_iframe_is_cross_origin(js, f)) continue;
         const char *fu = ns_element_get_attr(f, "data-nd-frame-url");
         char *o = ns_element_get_attr(f, "data-nd-frame-opaque") || !fu
@@ -47542,7 +47540,7 @@ static char *
 ns_js_node_origin_key(ns_js *js, const ns_node *n)
 {
     if (!js || !n) return NULL;
-    const ns_node *frame = ns_js_node_frame(n->parent);
+    const ns_node *frame = ns_js_node_frame(n);
     if (frame) return ns_js_frame_origin_key(js, frame);
     if (js->main_document && ns_node_root(n) == js->main_document)
         return ns_js_page_origin_key(js);
@@ -47555,7 +47553,7 @@ static gboolean
 ns_js_nodes_share_origin(ns_js *js, const ns_node *a, const ns_node *b)
 {
     if (!js || !a || !b ||
-        ns_js_node_frame(a->parent) == ns_js_node_frame(b->parent))
+        ns_js_node_frame(a) == ns_js_node_frame(b))
         return TRUE;
     g_autofree char *ka = ns_js_node_origin_key(js, a);
     g_autofree char *kb = ns_js_node_origin_key(js, b);
@@ -47626,10 +47624,9 @@ ns_js_script_reaches_node(ns_js *js, JSContext *ctx, const ns_node *n)
         return TRUE;
     JSContext *caller = ns_js_script_caller(ctx);
     if (!caller) return TRUE;
-    const ns_node *frame = ns_js_node_frame(n->parent);
+    const ns_node *frame = ns_js_node_frame(n);
     if (frame) {
-        if (js->frame_contexts &&
-            g_hash_table_lookup(js->frame_contexts, frame) == caller)
+        if (ns_js_frame_realm(js, frame) == caller)
             return TRUE;
     } else if (caller == js->main_realm_ctx) {
         /* in the page's own document, or in none */
@@ -49092,14 +49089,10 @@ ns_js_focus_within_document(const ns_node *doc, const ns_node *focused)
 {
     if (!doc || !focused || !ns_node_contains(doc, focused)) return NULL;
     const ns_node *seen = focused;
-    for (const ns_node *p = focused; p && p != doc; p = p->parent) {
-        if (p != focused && (ns_node_is_tag(p, NS_TAG_IFRAME) ||
-                             ns_node_is_tag(p, NS_TAG_FRAME)))
-            seen = p;
-        else if (p->kind == NS_NODE_DOCUMENT &&
-                 !(p->flags & NS_NODE_FRAGMENT) && p->parent)
+    for (const ns_node *p = focused; p && p != doc; p = p->parent)
+        if (p->kind == NS_NODE_DOCUMENT &&
+            !(p->flags & NS_NODE_FRAGMENT) && p->parent)
             seen = p->parent;
-    }
     return seen;
 }
 
@@ -62993,7 +62986,7 @@ ns_js_load_iframe_now(ns_js *js, ns_node *iframe)
             ns_node *wroot = ns_iframe_content_root(iframe);
             gboolean pending = scripts_ok && wroot &&
                                ns_subtree_has_pending_script(wroot);
-            if (pending && ns_js_node_realm_context(js, wroot)) {
+            if (pending && ns_js_frame_realm(js, iframe)) {
                 g_autofree char *worigin =
                     ns_js_node_document_base_url(js, wroot);
                 if (!worigin) worigin = g_strdup("inline");
@@ -63073,12 +63066,8 @@ ns_js_load_iframe_now(ns_js *js, ns_node *iframe)
         }
         if (abs_url) {
             int frame_depth = 0, same_url_ancestors = 0;
-            for (const ns_node *p = iframe->parent; p; p = p->parent) {
-                if (p->kind != NS_NODE_ELEMENT) continue;
-                if (!ns_node_is_tag(p, NS_TAG_IFRAME) &&
-                    !ns_node_is_tag(p, NS_TAG_FRAME) &&
-                    !ns_node_is_tag(p, NS_TAG_OBJECT))
-                    continue;
+            for (const ns_node *p = ns_node_enclosing_frame(iframe); p;
+                 p = ns_node_enclosing_frame(p)) {
                 frame_depth++;
                 const char *au = ns_element_get_attr(p, "data-nd-frame-url");
                 if (au && strcmp(au, abs_url) == 0) same_url_ancestors++;
@@ -63380,8 +63369,8 @@ ns_js_load_iframe_now(ns_js *js, ns_node *iframe)
         /* An enclosing frame without a script realm hands this frame the
          * top window as its parent; that is only safe when this frame is
          * same-origin with the top document too. */
-        if (iorigin && ns_js_node_frame(iframe->parent) &&
-            !ns_js_node_realm_context(js, iframe->parent) &&
+        if (iorigin && ns_js_node_frame(iframe) &&
+            !ns_js_node_realm_context(js, iframe) &&
             js->document_origin) {
             g_autofree char *io = ns_url_origin_from(iorigin);
             if (!ns_origin_equal(io, js->document_origin))
@@ -63962,7 +63951,7 @@ ns_js_submit_form_in_frame(ns_js *js, const ns_node *form,
                            const ns_node *submitter)
 {
     if (!js || !form || js->halted) return FALSE;
-    ns_node *frame = ns_js_node_frame(form->parent);
+    ns_node *frame = ns_js_node_frame(form);
     const char *src_attr = frame ? ns_frame_src_attr(frame) : NULL;
     if (!src_attr) return FALSE;
     const ns_node *button = submitter && submitter != form &&

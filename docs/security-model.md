@@ -193,6 +193,12 @@ disables the suite.
   code is attributed too. An event-handler attribute is compiled only
   when the script behind the event or the property read is of the
   element's origin.
+- Which document a node is in, and so its realm, origin, base URL, CSP
+  and form initiator, is decided by one walk (`ns_node_enclosing_frame()`):
+  a node is a frame's only through the frame element's document child.
+  The frame element itself, its fallback content and any node a script
+  puts under it are of the document the frame element is in, so code in
+  them runs as that document, never in the frame.
 - `sandbox` is enforced and intersected down nested frames:
   `allow-scripts`, `allow-same-origin` (storage throws, cookies empty),
   `allow-forms`, `allow-modals` and `allow-popups`.
