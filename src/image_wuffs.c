@@ -250,7 +250,15 @@ ns_wuffs_canvas_open(ns_wuffs_canvas *c, const guchar *data, gsize len,
 
     c->workbuf_len = wuffs_base__image_decoder__workbuf_len(c->dec).max_incl;
     if (c->workbuf_len) {
-        if (c->workbuf_len > 64u * 1024u * 1024u) goto fail;
+        /* A progressive JPEG keeps every coefficient until its last scan:
+         * about 9 bytes a pixel, 72 MiB for an 8192x1024 picture. The
+         * limit follows the picture's size, which is itself capped. */
+        uint64_t workbuf_max = (uint64_t)c->w * (uint64_t)c->h * 16u;
+        if (workbuf_max < 64u * 1024u * 1024u)
+            workbuf_max = 64u * 1024u * 1024u;
+        if (workbuf_max > 512u * 1024u * 1024u)
+            workbuf_max = 512u * 1024u * 1024u;
+        if (c->workbuf_len > workbuf_max) goto fail;
         c->workbuf = g_try_malloc((gsize)c->workbuf_len);
         if (!c->workbuf) goto fail;
     }
