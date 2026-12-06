@@ -116,6 +116,9 @@ jobs:
       - name: Cookies for public suffixes are refused
         run: python3 scripts/check-cookie-psl.py builddir/src/sdl/weststar
 
+      - name: Frames of another origin are kept apart
+        run: python3 scripts/check-frame-isolation.py builddir/src/sdl/weststar
+
       - name: No GTK, Cairo, Pango, GLib or GObject in the binary
         run: |
           test -x builddir/src/sdl/weststar

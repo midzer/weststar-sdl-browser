@@ -1,0 +1,25 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>cross-title</title>
+<p id="own">cross-text</p>
+<input id="i">
+<iframe src="http://frame.example/nested.html"></iframe>
+<script>
+function note(name, value) { parent.postMessage('cross: ' + name + '=' + value, '*'); }
+function tag(n) { return n ? n.tagName + '#' + n.id : String(n); }
+var input = document.getElementById('i');
+input.addEventListener('blur', function (ev) {
+  note('blur relatedTarget, to the page',
+       ev.relatedTarget ? tag(ev.relatedTarget) : ev.relatedTarget);
+});
+addEventListener('message', function (e) {
+  if (e.data === 'focus') {
+    input.focus();
+    note('own activeElement', tag(document.activeElement));
+    parent.postMessage('next', '*');
+  } else if (e.data === 'report') {
+    note('activeElement, focus in the page', tag(document.activeElement));
+  }
+});
+parent.postMessage('ready:cross', '*');
+</script>

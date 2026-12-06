@@ -1,0 +1,104 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>page-title</title>
+<!--
+  Served by scripts/check-frame-isolation.py as http://page.example/top.html,
+  with same.html in a frame of the page's origin, cross.html in a frame of
+  another (http://frame.example/) and nested.html in a frame inside that
+  one. The frames report what they could do as "name=value" messages; the
+  page adds its own and prints each beside the value it must have.
+-->
+<p id="secret">page-secret</p>
+<input id="p">
+<iframe id="s" src="http://page.example/same.html"></iframe>
+<iframe id="x" src="http://frame.example/cross.html"></iframe>
+<pre id="out"></pre>
+<script>
+var want = {
+  'same: reads the page': 'page-title page-secret',
+  'same: appends to the page': 'true',
+  'same: own activeElement': 'INPUT#i',
+  'page: reads the same-origin frame': 'same-text',
+  'page: writes the same-origin frame': 'written B',
+  'page: a page node moves into the same-origin frame': 'true',
+  'page: activeElement, focus in the same-origin frame': 'IFRAME#s',
+  'page: contentDocument of the cross-origin frame': 'null',
+  'cross: own activeElement': 'INPUT#i',
+  'page: activeElement, focus in the cross-origin frame': 'IFRAME#x',
+  'page: focus relatedTarget, from the cross-origin frame': 'null',
+  'page: focusin relatedTarget, from the cross-origin frame': 'null',
+  'cross: blur relatedTarget, to the page': 'null',
+  'cross: activeElement, focus in the page': 'BODY#',
+  'nested: Function through a shared constructor runs in': 'nested-title'
+};
+var got = {}, ready = {}, step = 0;
+function note(name, value) { got[name] = String(value); }
+function tag(n) { return n ? n.tagName + '#' + n.id : String(n); }
+function frame(id) { return document.getElementById(id); }
+
+function next() {
+  step++;
+  if (step === 1) {
+    var cd = frame('s').contentDocument;
+    note('page: reads the same-origin frame', cd.getElementById('t').textContent);
+    cd.getElementById('t').textContent = 'written';
+    var b = cd.createElement('b');
+    cd.body.appendChild(b);
+    note('page: writes the same-origin frame',
+         cd.getElementById('t').textContent + ' ' + cd.body.lastChild.tagName);
+    var moved = document.createElement('i');
+    moved.id = 'moved';
+    cd.body.appendChild(moved);
+    note('page: a page node moves into the same-origin frame',
+         cd.getElementById('moved') === moved);
+    var x;
+    try { x = frame('x').contentDocument; } catch (e) { x = e.name; }
+    note('page: contentDocument of the cross-origin frame', x);
+    frame('s').contentWindow.postMessage('focus', '*');
+  } else if (step === 2) {
+    note('page: activeElement, focus in the same-origin frame',
+         tag(document.activeElement));
+    frame('x').contentWindow.postMessage('focus', '*');
+  } else if (step === 3) {
+    note('page: activeElement, focus in the cross-origin frame',
+         tag(document.activeElement));
+    var p = document.getElementById('p');
+    ['focus', 'focusin'].forEach(function (type) {
+      p.addEventListener(type, function (ev) {
+        note('page: ' + type + ' relatedTarget, from the cross-origin frame',
+             ev.relatedTarget ? tag(ev.relatedTarget) : ev.relatedTarget);
+      });
+    });
+    p.focus();
+    p.blur();
+    frame('x').contentWindow.postMessage('report', '*');
+  }
+}
+
+addEventListener('message', function (e) {
+  var d = String(e.data), eq = d.indexOf('=');
+  if (d === 'ready:same' || d === 'ready:cross') {
+    ready[d] = true;
+    if (ready['ready:same'] && ready['ready:cross'] && step === 0) next();
+  } else if (d === 'next') {
+    next();
+  } else if (eq > 0) {
+    note(d.slice(0, eq), d.slice(eq + 1));
+  }
+});
+
+setTimeout(function () {
+  var lines = [];
+  Object.keys(want).forEach(function (k) {
+    lines.push((got[k] === want[k] ? 'PASS ' : 'FAIL ') + k + ': ' + got[k] +
+               (got[k] === want[k] ? '' : ' (want ' + want[k] + ')'));
+  });
+  Object.keys(got).forEach(function (k) {
+    if (!(k in want)) lines.push('FAIL ' + k + ': ' + got[k] + ' (not expected)');
+  });
+  lines.push('END');
+  var out = document.createElement('pre');
+  out.textContent = lines.join(String.fromCharCode(10));
+  document.documentElement.replaceChildren(out);
+}, 2500);
+</script>

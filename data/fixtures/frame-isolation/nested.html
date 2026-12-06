@@ -1,0 +1,11 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>nested-title</title>
+<script>
+/* Node is the page's object, shared with every frame, so its constructor
+   is the page's Function. */
+var ran;
+try { ran = Node.constructor('return document.title')(); }
+catch (e) { ran = 'threw ' + e.name; }
+top.postMessage('nested: Function through a shared constructor runs in=' + ran, '*');
+</script>

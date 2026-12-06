@@ -13636,6 +13636,8 @@ ns_broadcast_find(ns_js *js, JSValueConst obj, guint *out_index)
 }
 
 static gboolean ns_iframe_is_cross_origin(ns_js *js, const ns_node *iframe);
+static gboolean ns_js_nodes_share_origin(ns_js *js, const ns_node *a,
+                                         const ns_node *b);
 
 /* When no script function is on the stack (a native function called
  * straight from a promise job or an event, e.g. p.then(xhr.send.bind(xhr))),
@@ -30306,6 +30308,16 @@ ns_js_dispatch_built_event_impl(ns_js *js, const ns_node *target,
     gboolean has_related_target = !JS_IsUndefined(original_related_value);
     const ns_node *original_related = has_related_target
         ? ns_unwrap_element(original_related_value) : NULL;
+    /* The other node of a focus change, or of a pointer that crossed a
+     * frame's edge, can be in a document of another origin: the listeners
+     * of this one are not handed it. */
+    if (original_related &&
+        !ns_js_nodes_share_origin(js, target, original_related)) {
+        JS_FreeValue(js->ctx, original_related_value);
+        original_related_value = JS_NULL;
+        original_related = NULL;
+        JS_SetPropertyStr(js->ctx, event, "relatedTarget", JS_NULL);
+    }
     const ns_node *post_related = !has_related_target ? NULL
         : composed ? ns_event_retarget_node(original_related, js->current_doc)
                    : (target_shadow_root ? NULL : original_related);
@@ -47479,6 +47491,70 @@ ns_iframe_is_cross_origin(ns_js *js, const ns_node *iframe)
     return !ns_js_urls_same_origin(frame_url, ns_js_node_doc_base(js, iframe));
 }
 
+/* The origin of the page's own document as a key to compare with
+ * ns_js_origin_keys_equal(); caller frees. */
+static char *
+ns_js_page_origin_key(ns_js *js)
+{
+    if (ns_js_document_origin_is_opaque(js) || !js->document_origin ||
+        !*js->document_origin || strcmp(js->document_origin, "null") == 0)
+        return g_strdup("null:page");
+    return g_strdup(js->document_origin);
+}
+
+/* The origin of the document in a frame, as such a key.  A frame that is
+ * of its container's origin has the container's key, so the answer is the
+ * origin of the nearest frame, from this one outwards, that is
+ * cross-origin to its container, and the page's when there is none: a
+ * frame nested in a cross-origin frame is never the page's because it is
+ * its parent's.  An opaque origin is a key of that frame alone. */
+static char *
+ns_js_frame_origin_key(ns_js *js, const ns_node *frame)
+{
+    for (const ns_node *f = frame; f; f = ns_js_node_frame(f->parent)) {
+        if (!ns_iframe_is_cross_origin(js, f)) continue;
+        const char *fu = ns_element_get_attr(f, "data-nd-frame-url");
+        char *o = ns_element_get_attr(f, "data-nd-frame-opaque") || !fu
+            ? NULL : ns_url_origin_from(fu);
+        if (o && strcmp(o, "null") != 0) return o;
+        g_free(o);
+        return g_strdup_printf("null:%p", (const void *)f);
+    }
+    return ns_js_page_origin_key(js);
+}
+
+static gboolean
+ns_js_origin_keys_equal(const char *a, const char *b)
+{
+    return a && b && g_ascii_strcasecmp(a, b) == 0;
+}
+
+/* The key of the document a node is in, or NULL for a node outside the
+ * page's tree, which carries no record of the document that made it. */
+static char *
+ns_js_node_origin_key(ns_js *js, const ns_node *n)
+{
+    if (!js || !n) return NULL;
+    const ns_node *frame = ns_js_node_frame(n->parent);
+    if (frame) return ns_js_frame_origin_key(js, frame);
+    if (js->main_document && ns_node_root(n) == js->main_document)
+        return ns_js_page_origin_key(js);
+    return NULL;
+}
+
+/* FALSE when both nodes are in documents of the page's tree and those
+ * documents are not of one origin. */
+static gboolean
+ns_js_nodes_share_origin(ns_js *js, const ns_node *a, const ns_node *b)
+{
+    if (!js || !a || !b ||
+        ns_js_node_frame(a->parent) == ns_js_node_frame(b->parent))
+        return TRUE;
+    g_autofree char *ka = ns_js_node_origin_key(js, a);
+    g_autofree char *kb = ns_js_node_origin_key(js, b);
+    return !ka || !kb || ns_js_origin_keys_equal(ka, kb);
+}
+
 typedef enum {
     NS_REALM_MAIN,
     NS_REALM_FRAME_SAME_ORIGIN,
@@ -47496,11 +47572,17 @@ ns_js_classify_realm(ns_js *js, JSContext *c)
                 GHashTableIter it;
                 gpointer iframe, fctx;
                 g_hash_table_iter_init(&it, js->frame_contexts);
-                while (g_hash_table_iter_next(&it, &iframe, &fctx))
-                    if (fctx == c)
-                        return ns_iframe_is_cross_origin(js, iframe)
-                            ? NS_REALM_UNTRUSTED
-                            : NS_REALM_FRAME_SAME_ORIGIN;
+                while (g_hash_table_iter_next(&it, &iframe, &fctx)) {
+                    if (fctx != c) continue;
+                    /* Of the page's origin, not merely of its own
+                     * container's: a frame inside a cross-origin frame
+                     * is that frame's. */
+                    g_autofree char *fk = ns_js_frame_origin_key(js, iframe);
+                    g_autofree char *pk = ns_js_page_origin_key(js);
+                    return ns_js_origin_keys_equal(fk, pk)
+                        ? NS_REALM_FRAME_SAME_ORIGIN
+                        : NS_REALM_UNTRUSTED;
+                }
             }
             return NS_REALM_UNTRUSTED;
         }
@@ -48869,6 +48951,26 @@ ns_document_get_head(JSContext *ctx, JSValueConst this_val)
     return ns_make_element(ctx, head);
 }
 
+/* What a document reports as its focused element: the focused node when
+ * it is in that document itself, and the frame element when it is in the
+ * document of a frame below, whatever that frame's origin.  NULL when the
+ * focus is not under doc. */
+static const ns_node *
+ns_js_focus_within_document(const ns_node *doc, const ns_node *focused)
+{
+    if (!doc || !focused || !ns_node_contains(doc, focused)) return NULL;
+    const ns_node *seen = focused;
+    for (const ns_node *p = focused; p && p != doc; p = p->parent) {
+        if (p != focused && (ns_node_is_tag(p, NS_TAG_IFRAME) ||
+                             ns_node_is_tag(p, NS_TAG_FRAME)))
+            seen = p;
+        else if (p->kind == NS_NODE_DOCUMENT &&
+                 !(p->flags & NS_NODE_FRAGMENT) && p->parent)
+            seen = p->parent;
+    }
+    return seen;
+}
+
 /* activeElement: the focused node if still in the document, else body (clears stale focus). */
 static JSValue
 ns_document_get_activeElement(JSContext *ctx, JSValueConst this_val)
@@ -48877,8 +48979,8 @@ ns_document_get_activeElement(JSContext *ctx, JSValueConst this_val)
     ns_js *js = js_from_ctx(ctx);
     ns_node *doc = ns_js_doc_for_caller(js, ctx);
     if (!js || !doc) return JS_NULL;
-    if (js->focused_node && ns_node_contains(doc, js->focused_node))
-        return ns_make_element(ctx, js->focused_node);
+    const ns_node *active = ns_js_focus_within_document(doc, js->focused_node);
+    if (active) return ns_make_element(ctx, active);
     if (doc == js->current_doc) js->focused_node = NULL;
     ns_node *body = ns_node_find_first_element(doc, "body");
     return ns_make_element(ctx, body);
@@ -56072,8 +56174,8 @@ ns_realmdoc_get_activeElement(JSContext *ctx, JSValueConst this_val,
     ns_js *js = js_from_ctx(ctx);
     ns_node *root = ns_unwrap_element_mut(this_val);
     if (!js || !root) return JS_NULL;
-    if (js->focused_node && ns_node_contains(root, js->focused_node))
-        return ns_make_element(ctx, js->focused_node);
+    const ns_node *active = ns_js_focus_within_document(root, js->focused_node);
+    if (active) return ns_make_element(ctx, active);
     ns_node *body = ns_node_find_first_element(root, "body");
     return body ? ns_make_element(ctx, body) : JS_NULL;
 }
