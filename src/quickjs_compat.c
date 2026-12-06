@@ -283,7 +283,9 @@ JSContext *ns_quickjs_new_context(JSRuntime *rt)
     return ctx;
 }
 
-/* Compiles a global script to bytecode with its source text stripped. */
+/* Compiles a global script to bytecode with its source text stripped.
+ * Only the browser's own script is compiled here, and it is marked as
+ * such: it acts for whichever realm's script calls it. */
 JSValue ns_js_compile_without_source(JSContext *ctx, const char *input, size_t input_len,
                                      const char *filename)
 {
@@ -294,6 +296,8 @@ JSValue ns_js_compile_without_source(JSContext *ctx, const char *input, size_t i
     JS_SetStripInfo(rt, strip | JS_STRIP_SOURCE);
     JSValue fn = JS_Eval(ctx, input, input_len, filename, flags);
     JS_SetStripInfo(rt, strip);
+    if (!JS_IsException(fn))
+        JS_MarkEmbedderScript(ctx, fn);
     return fn;
 #else
     JSValue fn = JS_Eval(ctx, input, input_len, filename, flags);
@@ -307,6 +311,8 @@ JSValue ns_js_compile_without_source(JSContext *ctx, const char *input, size_t i
         return JS_EXCEPTION;
     fn = JS_ReadObject(ctx, bytes, size, JS_READ_OBJ_BYTECODE);
     js_free(ctx, bytes);
+    if (!JS_IsException(fn))
+        JS_MarkEmbedderScript(ctx, fn);
     return fn;
 #endif
 }

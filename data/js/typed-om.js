@@ -1928,9 +1928,13 @@
         }
         if (/^[a-z]+$/i.test(text) && !CSS_WIDE[lower] && typeof document !== 'undefined' &&
             supports('color', text)) {
-            var probe = document.createElement('span');
+            /* the calling script's own document: see ownDocument() in
+               polyfills.js */
+            var own = (typeof __ndCallerDocument === 'function' &&
+                       __ndCallerDocument()) || document;
+            var probe = own.createElement('span');
             probe.style.color = text;
-            (document.body || document.documentElement).appendChild(probe);
+            (own.body || own.documentElement).appendChild(probe);
             var computed = global.getComputedStyle(probe).getPropertyValue('color');
             probe.remove();
             var rgb = rgbFromComputed(computed);

@@ -23,6 +23,20 @@ JSContext *JS_GetCallerRealmOutside(JSContext *ctx, JSContext *skip);
 JSContext *JS_GetPendingJobContext(JSRuntime *rt);
 #endif
 void JS_SetEvalStringCheck(int (*cb)(JSContext *ctx));
+/* From the native-call-guard patch applied to both engines: the callers
+ * of the running native function, innermost first, with the browser's
+ * own script told apart from a page's and a bound function counted as
+ * the script that bound it; and a veto on native calls that are handed
+ * an object of one class. */
+#define JS_CALLER_EMBEDDER_SCRIPT (1 << 0)
+#define JS_CALLER_BOUND_FUNCTION  (1 << 1)
+int JS_VisitCallers(JSContext *ctx,
+                    int (*cb)(void *opaque, JSContext *realm, int flags),
+                    void *opaque);
+void JS_MarkEmbedderScript(JSContext *ctx, JSValueConst val);
+void JS_SetBoundFunctionRealmFunc(JSContext *(*cb)(JSContext *ctx));
+void JS_SetNativeCallGuard(JSClassID class_id,
+                           int (*cb)(JSContext *ctx, JSValueConst obj));
 
 /* Points an externally managed ArrayBuffer at another block, keeping the
  * object and its views; -1 when it cannot.  From the repoint-arraybuffer

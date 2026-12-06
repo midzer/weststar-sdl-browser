@@ -13638,6 +13638,8 @@ ns_broadcast_find(ns_js *js, JSValueConst obj, guint *out_index)
 static gboolean ns_iframe_is_cross_origin(ns_js *js, const ns_node *iframe);
 static gboolean ns_js_nodes_share_origin(ns_js *js, const ns_node *a,
                                          const ns_node *b);
+static gboolean ns_js_script_reaches_node(ns_js *js, JSContext *ctx,
+                                          const ns_node *n);
 
 /* When no script function is on the stack (a native function called
  * straight from a promise job or an event, e.g. p.then(xhr.send.bind(xhr))),
@@ -25610,6 +25612,7 @@ ns_window_compile_handler(JSContext *ctx, JSValueConst this_val,
     JSContext *rctx;
     const ns_csp *csp;
     if (js && el) {
+        if (!ns_js_script_reaches_node(js, ctx, el)) return JS_NULL;
         rctx = ns_js_handler_realm(js, el);
         if (!rctx) return JS_NULL;
         csp = ns_js_handler_csp(js, el, rctx);
@@ -29611,6 +29614,10 @@ ns_fire_inline_on_handler(ns_js *js, const ns_node *target, const char *type,
     JSContext *hctx = ns_js_handler_realm(js, target);
     ns_inline_initiator_pop(js, &ig);
     if (!hctx) return FALSE;
+    /* The attribute's code runs in the element's document.  Script of
+     * another origin that got an event to the element must not have it
+     * compiled there. */
+    if (!ns_js_script_reaches_node(js, js->ctx, target)) return FALSE;
 
     if (!ns_csp_inline_event_handler_allowed(
             ns_js_handler_csp(js, target, hctx))) {
@@ -47555,6 +47562,131 @@ ns_js_nodes_share_origin(ns_js *js, const ns_node *a, const ns_node *b)
     return !ka || !kb || ns_js_origin_keys_equal(ka, kb);
 }
 
+/* The key of the document a realm's script belongs to.  A frame realm
+ * whose document was replaced, and any other context, is of an origin of
+ * its own. */
+static char *
+ns_js_realm_origin_key(ns_js *js, JSContext *realm)
+{
+    if (js->frame_contexts) {
+        GHashTableIter it;
+        gpointer iframe, fctx;
+        g_hash_table_iter_init(&it, js->frame_contexts);
+        while (g_hash_table_iter_next(&it, &iframe, &fctx))
+            if (fctx == realm) return ns_js_frame_origin_key(js, iframe);
+    }
+    for (guint i = 0; js->frame_ctxs && i < js->frame_ctxs->len; i++)
+        if (g_ptr_array_index(js->frame_ctxs, i) == realm)
+            return g_strdup_printf("null:realm:%p", (void *)realm);
+    if (realm == js->main_realm_ctx || realm == js->module_ctx ||
+        (!js->main_realm_ctx && realm == js->ctx))
+        return ns_js_page_origin_key(js);
+    return g_strdup_printf("null:realm:%p", (void *)realm);
+}
+
+static int
+ns_js_script_caller_visit(void *opaque, JSContext *realm, int flags)
+{
+    if (flags & JS_CALLER_EMBEDDER_SCRIPT) return 0;
+    *(JSContext **)opaque = realm;
+    return 1;
+}
+
+/* The realm of the page's or a frame's script that is behind the running
+ * native function or the event being dispatched: the innermost function
+ * on the stack that is not the browser's own script (the polyfills and
+ * helpers, which act for whoever calls them, in whichever realm they
+ * were compiled), and for a bound function called with none, the script
+ * that bound it.  NULL when the engine itself is calling. */
+static JSContext *
+ns_js_script_caller(JSContext *ctx)
+{
+    JSContext *caller = NULL;
+    JS_VisitCallers(ctx, ns_js_script_caller_visit, &caller);
+    return caller;
+}
+
+/* Whether the script that is running -- behind the native function being
+ * called, or the event being dispatched -- may use a node: it is of the
+ * origin of the node's document.  Frames share the page's runtime and its
+ * DOM objects, so this, not the lack of a reference, is what keeps a node
+ * from script of another origin.
+ *
+ * The innermost script decides (ns_js_script_caller()), so a method of a
+ * shared prototype that a frame of another origin replaced cannot use the
+ * node it is called on, even to pass the call on to the method it
+ * replaced.
+ *
+ * TRUE on a page without frame realms, for a node outside the page's
+ * tree, and when no page or frame script is calling (the engine itself). */
+static gboolean
+ns_js_script_reaches_node(ns_js *js, JSContext *ctx, const ns_node *n)
+{
+    if (!js || !n || !js->frame_ctxs || js->frame_ctxs->len == 0)
+        return TRUE;
+    JSContext *caller = ns_js_script_caller(ctx);
+    if (!caller) return TRUE;
+    const ns_node *frame = ns_js_node_frame(n->parent);
+    if (frame) {
+        if (js->frame_contexts &&
+            g_hash_table_lookup(js->frame_contexts, frame) == caller)
+            return TRUE;
+    } else if (caller == js->main_realm_ctx) {
+        /* in the page's own document, or in none */
+        return TRUE;
+    }
+    g_autofree char *nk = ns_js_node_origin_key(js, n);
+    if (!nk) return TRUE;
+    g_autofree char *ck = ns_js_realm_origin_key(js, caller);
+    return ns_js_origin_keys_equal(nk, ck);
+}
+
+/* QuickJS asks before it calls a native function with a node as its
+ * receiver or as an argument. */
+static int
+ns_js_native_node_guard(JSContext *ctx, JSValueConst obj)
+{
+    ns_js *js = js_from_ctx(ctx);
+    if (!js || !js->frame_ctxs || js->frame_ctxs->len == 0) return 1;
+    if (ns_js_script_reaches_node(js, ctx, ns_unwrap_element(obj))) return 1;
+    ns_throw_dom_exception(ctx, "SecurityError", 18,
+        "Blocked script from using a node of a cross-origin document");
+    return 0;
+}
+
+/* A bound function is called for the script that bound it. */
+static JSContext *
+ns_js_bound_function_realm(JSContext *ctx)
+{
+    return ns_js_script_caller(ctx);
+}
+
+/* __ndCallerDocument(): the document of the script calling the browser's
+ * own script, which is compiled in the page's realm and would otherwise
+ * reach for the page's document on a frame's behalf. */
+static JSValue
+ns_window_caller_document(JSContext *ctx, JSValueConst this_val, int argc,
+                          JSValueConst *argv)
+{
+    (void)this_val; (void)argc; (void)argv;
+    ns_js *js = js_from_ctx(ctx);
+    if (!js) return JS_NULL;
+    JSContext *caller = ns_js_script_caller(ctx);
+    if (caller && js->frame_contexts) {
+        GHashTableIter it;
+        gpointer iframe, fctx;
+        g_hash_table_iter_init(&it, js->frame_contexts);
+        while (g_hash_table_iter_next(&it, &iframe, &fctx)) {
+            if (fctx != caller) continue;
+            JSValue doc = ns_iframe_lookup_realm_doc(js, iframe);
+            if (JS_IsObject(doc)) return doc;
+            JS_FreeValue(ctx, doc);
+            return JS_NULL;
+        }
+    }
+    return JS_NULL;
+}
+
 typedef enum {
     NS_REALM_MAIN,
     NS_REALM_FRAME_SAME_ORIGIN,
@@ -53478,6 +53610,8 @@ ns_js_new(ns_js_log_cb log_cb, gpointer log_user_data,
 
     ns_new_class_id(&ns_element_class_id);
     JS_NewClass(js->rt, ns_element_class_id, &ns_element_class);
+    JS_SetNativeCallGuard(ns_element_class_id, ns_js_native_node_guard);
+    JS_SetBoundFunctionRealmFunc(ns_js_bound_function_realm);
     JSValue element_proto = JS_NewObject(ctx);
     JS_SetPropertyFunctionList(ctx, element_proto, ns_element_proto_funcs,
                                G_N_ELEMENTS(ns_element_proto_funcs));
@@ -54080,6 +54214,8 @@ ns_js_new(ns_js_log_cb log_cb, gpointer log_user_data,
                       ns_ce_make_registry(ctx, global));
     ns_bind_fn(ctx, global, "__ndMakeCustomElementRegistry",
                ns_ce_make_registry_for, 1);
+    ns_bind_fn(ctx, global, "__ndCallerDocument",
+               ns_window_caller_document, 0);
 
     ns_canvas_register_image_bitmap_class(js->rt);
     ns_bind_fn(ctx, global, "createImageBitmap", ns_window_create_image_bitmap, 1);
@@ -59565,6 +59701,18 @@ ns_js_free(ns_js *js)
     g_free(js);
 }
 
+/* The names ns_js_eval() is given for the browser's own script, which is
+ * compiled without its source and marked as not a page's
+ * (ns_js_compile_without_source()).  A page's script never has one: it is
+ * named by its URL. */
+static gboolean
+ns_js_own_script_name(const char *name)
+{
+    return name && (strcmp(name, "<polyfills>") == 0 ||
+                    strcmp(name, "<typed-om>") == 0 ||
+                    strcmp(name, "<worker-polyfills>") == 0);
+}
+
 /* TRUE when the NS_PROFILE environment variable is set (cached). */
 static gboolean
 ns_js_profile_enabled(void)
@@ -59593,6 +59741,9 @@ ns_js_eval_bytecode_cached_in(JSContext *ctx, const char *top_url,
         JS_FreeValue(ctx, JS_GetException(ctx));
         return FALSE;
     }
+    /* The browser's own script read back from the cache. */
+    if (ns_js_own_script_name(name))
+        JS_MarkEmbedderScript(ctx, fn);
     *out_value = JS_EvalFunction(ctx, fn);
     if (out_compiled) *out_compiled = TRUE;
     return TRUE;
@@ -59849,7 +60000,7 @@ ns_js_eval(ns_js *js, const char *src, gsize len, const char *origin)
             .filename = origin,
             .line_num = src_line,
         };
-        JSValue fn = origin && origin[0] == '<'
+        JSValue fn = ns_js_own_script_name(origin)
             ? ns_js_compile_without_source(js->ctx, copy, len, origin)
             : JS_EvalThis2(js->ctx, geval, copy, len, &opts);
         JS_FreeValue(js->ctx, geval);

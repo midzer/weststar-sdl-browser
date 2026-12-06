@@ -14,6 +14,7 @@ input.addEventListener('blur', function (ev) {
 });
 addEventListener('message', function (e) {
   if (e.data === 'focus') {
+    replaceSharedMethods();
     input.focus();
     note('own activeElement', tag(document.activeElement));
     parent.postMessage('next', '*');
@@ -21,5 +22,77 @@ addEventListener('message', function (e) {
     note('activeElement, focus in the page', tag(document.activeElement));
   }
 });
+function attempt(name, fn) {
+  var v;
+  try { v = fn(); } catch (e) { v = 'threw ' + e.name; }
+  note(name, v);
+}
+/* The frame's own document works as before. */
+attempt('own DOM', function () {
+  document.getElementById('own').textContent = 'changed';
+  var d = document.createElement('div');
+  d.innerHTML = '<b>x</b>';
+  document.body.appendChild(d);
+  return document.getElementById('own').textContent + ' ' +
+         d.firstChild.tagName + ' ' + document.querySelectorAll('p, b').length;
+});
+attempt('own style sheet rules', function () {
+  var sheet = new CSSStyleSheet();
+  sheet.replaceSync('p { color: red } @font-face { font-family: x }');
+  return sheet.cssRules.length + ' ' + sheet.cssRules[0].style.color;
+});
+attempt('own handlers', function () {
+  var own = document.getElementById('own'), seen = [];
+  window.seen = seen;
+  own.setAttribute('onclick', 'window.seen.push("attribute")');
+  own.click();
+  own.removeAttribute('onclick');
+  own.onclick = function () { seen.push('property'); };
+  own.click();
+  own.onclick = null;
+  own.addEventListener('click', function () { seen.push('listener'); });
+  own.click();
+  return seen.join(' ');
+});
+(function () {
+  var q = document.createElement('q');
+  Promise.resolve(q).then(document.body.appendChild.bind(document.body)).then(
+    function () { note('own bound native in a promise job', document.body.lastChild === q); },
+    function (e) { note('own bound native in a promise job', 'threw ' + e.name); });
+})();
+/* Node.prototype is the page's object.  A replaced method is called by
+   the page with a node of the page as its receiver. */
+function replaceSharedMethods() {
+  var append = Node.prototype.appendChild, done = false;
+  var html = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
+  Node.prototype.appendChild = function (child) {
+    /* isBait: a plain property of the object, which every realm can read */
+    if (done || !child || !child.isBait) return append.call(this, child);
+    done = true;
+    Node.prototype.appendChild = append;
+    var victim = this;
+    attempt('reads a page node handed to its replaced appendChild', function () {
+      return html.get.call(victim);
+    });
+    attempt('sets a handler attribute on that node', function () {
+      victim.setAttribute('onmouseover', 'top.leaked = 1');
+      return 'set';
+    });
+    /* for later, with no script of the frame on the stack */
+    attempt('binds a native function to that node', function () {
+      setTimeout(html.set.bind(victim, '<i>from a timer</i>'), 0);
+      return 'bound';
+    });
+    /* a bound native function that the page calls with its node: the only
+       script on the stack is then the page's */
+    Node.prototype.contains = Function.prototype.call.bind(html.set);
+    setTimeout(function () { delete Node.prototype.contains; }, 300);
+    attempt('passes the call on to the method it replaced', function () {
+      append.call(victim, child);
+      return 'appended';
+    });
+    return child;
+  };
+}
 parent.postMessage('ready:cross', '*');
 </script>
