@@ -57,6 +57,9 @@ Weststar SDL Browser 1.0.1:
   chrome does not use), and the Public Suffix List of 2026-12-05.
 * Build: zstd 1.6.0 is built with WrapDB's port, which now exists; the
   copy in `subprojects/packagefiles/zstd` is gone.
+* Pages show sooner. A load no longer waits three 16 ms ticks after the
+  page goes quiet before its first frame: once the ready work is run and
+  nothing is animating, the frame goes out at once, about 50 ms earlier.
 
 Weststar SDL Browser 1.0.0:
 ===========================

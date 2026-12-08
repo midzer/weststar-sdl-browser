@@ -1180,12 +1180,31 @@ settle_tick_cb(gpointer user_data)
     return NS_SOURCE_CONTINUE;
 }
 
+#define NS_SETTLE_DRAIN_MAX 64
+
+/* Runs the loop's ready sources without blocking, then TRUE when the page
+ * is quiet and nothing animates (CSS animation or transition, SMIL), so
+ * its first frame need not wait out NS_SETTLE_QUIET_TICKS ticks. */
+static gboolean
+browser_settle_drained_quiet(ns_browser *b)
+{
+    NsLoop *loop = ns_engine_context();
+    for (int i = 0; i < NS_SETTLE_DRAIN_MAX && ns_loop_pending(loop); i++)
+        ns_loop_iterate(loop, FALSE);
+    if (b->js && ns_js_consume_mutated(b->js))
+        b->dirty = TRUE;
+    if (b->anim && ns_anim_has_active(b->anim)) return FALSE;
+    if (b->smil && ns_smil_has_active(b->smil)) return FALSE;
+    return browser_settle_quiet(b);
+}
+
 /* Runs the engine loop up to settle_ms until the page goes quiet. */
 static void
 browser_settle(ns_browser *b, int settle_ms)
 {
     if (settle_ms <= 0) return;
     if (browser_settle_quiet(b)) return;
+    if (browser_settle_drained_quiet(b)) return;
     NsMainLoop *loop = ns_main_loop_new(ns_engine_context());
     settle_ctx ctx = { .b = b, .loop = loop };
     guint quit = ns_engine_timeout_add(settle_ms, settle_quit_cb, loop);
