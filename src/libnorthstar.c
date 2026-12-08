@@ -1184,13 +1184,15 @@ settle_tick_cb(gpointer user_data)
 
 /* Runs the loop's ready sources without blocking, then TRUE when the page
  * is quiet and nothing animates (CSS animation or transition, SMIL), so
- * its first frame need not wait out NS_SETTLE_QUIET_TICKS ticks. */
+ * its first frame need not wait out NS_SETTLE_QUIET_TICKS ticks. SMIL is
+ * ticked once, as a settle tick would: until then it reads as active. */
 static gboolean
 browser_settle_drained_quiet(ns_browser *b)
 {
     NsLoop *loop = ns_engine_context();
     for (int i = 0; i < NS_SETTLE_DRAIN_MAX && ns_loop_pending(loop); i++)
         ns_loop_iterate(loop, FALSE);
+    if (b->smil) browser_tick_smil(b, ns_time_monotonic_us());
     if (b->js && ns_js_consume_mutated(b->js))
         b->dirty = TRUE;
     if (b->anim && ns_anim_has_active(b->anim)) return FALSE;
