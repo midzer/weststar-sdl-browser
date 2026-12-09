@@ -87,9 +87,7 @@ So the shell goes first, and Cairo after it:
       folders (the same ones as before on Linux and Windows; SDL's
       preference path elsewhere), and environment variables. The toolbar
       icons are compiled into the binary like the other embedded files,
-      so `glib-compile-resources` is no longer needed. (Done. The
-      watchdog's supervisor starts the browser and waits for it with
-      SDL's process API.)
+      so `glib-compile-resources` is no longer needed. (Done.)
    4. *A portable build profile*: fontconfig optional (fonts found in the
       platform's font folders, with a small bundled fallback set), TLS and
       Web Crypto through mbedTLS instead of OpenSSL, and a bundled CA
@@ -247,11 +245,6 @@ So the shell goes first, and Cairo after it:
         are SDL2's own (2.0.7 and later), and the device stream is SDL2's
         callback device, which pulls from a stream the mixer fills; its
         lock is the device's.
-      - *The watchdog*: SDL2 has no process API, so the supervisor starts
-        the browser itself, with `CreateProcessW` on Windows and `fork`
-        and `execv` elsewhere, and waits for it with
-        `WaitForSingleObject` or `waitpid`. The Amiga family has neither,
-        and runs without the watchdog.
       SDL2 is the system's when installed; else, or with
       `--force-fallback-for=sdl2`, the release pinned in
       `subprojects/sdl2.wrap` (2.32.8, WrapDB's meson port), built
@@ -619,15 +612,7 @@ Background work (fetches, image decodes) runs on `ns_job` worker threads
 leaving after 10 s), and `NsTask` (`src/task.c`), shaped like GLib's
 GTask, delivers each result on the loop of the thread that started it.
 
-GLib's main loop is not used anywhere. The watchdog's supervisor, a
-process of its own that restarts the browser after a crash or a hang,
-needs no loop at all: it starts the browser with `SDL_CreateProcess`
-(with `NS_WATCHDOG_RECOVER` in that one child's environment for a
-recovery start) and blocks in `SDL_WaitProcess` until it exits; in an
-SDL2 build, with the system's own calls (stage 6.6). On Unix,
-SIGINT and SIGTERM are passed on to the browser from their signal
-handlers, with an alarm that kills it if it has not gone after three
-seconds.
+GLib's main loop is not used anywhere.
 
 ## Scrolling
 

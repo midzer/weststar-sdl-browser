@@ -4,6 +4,20 @@ Significant changes in each release:
 
 Weststar SDL Browser 1.0.1:
 ===========================
+* The crash watchdog is gone. Like Chrome and Firefox, Weststar now runs
+  with the browser as the top process and no longer restarts itself or
+  reopens pages after a crash: the next launch opens the start page (or
+  the URL given on the command line) as usual and shows a short note,
+  "Weststar crashed the last time it ran.", over the top of the page for
+  15 seconds. A page that crashes the browser therefore cannot trap it in
+  a restart loop. Each running instance, private ones included, holds a
+  lock on its own `running-<id>` file in the configuration directory and
+  deletes it on a clean exit; a file whose lock is free was left by a
+  crash. The hang monitor that ended a browser whose main loop stalled for
+  a minute went with the watchdog, as did `--no-watchdog`,
+  `NS_NO_WATCHDOG` and the `watchdog_enabled` setting, which old
+  configuration files may still carry and which is ignored. The note
+  needs no process API, so SDL2 builds show it too.
 * WebGL 1 and 2 are back: `canvas.getContext("webgl")` and `"webgl2"`
   draw through an offscreen OpenGL context, as in Northstar, with every
   shader checked by glslang before the driver sees it. Built where

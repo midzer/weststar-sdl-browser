@@ -17,8 +17,7 @@
  * environment, system services), the font finder, and the shell in
  * src/sdl/: the window and its renderer, events (SDL2's, translated into
  * SDL3's shape as they are taken from the queue), the clipboard, cursors,
- * message boxes, the save dialog, and audio. The watchdog's child process
- * has its own SDL2 side in src/watchdog.c. Build with -Dsdl=sdl2; see
+ * message boxes, the save dialog, and audio. Build with -Dsdl=sdl2; see
  * docs/porting-to-sdl.md, stage 6.6.
  */
 

@@ -402,7 +402,7 @@ once (`apt install ccache` / `dnf install ccache`). Optionally use the
 |--------|---------|--------|
 | `wasm` | `auto` | Build the WebAssembly JS API over vendored WAMR. `auto` turns it off on 32-bit x86, which WAMR does not support; disable it on other platforms WAMR does not support. |
 | `js_engine` | `quickjs-ng` | JavaScript engine: `quickjs-ng`, or `quickjs` for Fabrice Bellard's original QuickJS. See [quickjs.md](quickjs.md). |
-| `sdl` | `sdl3` | The SDL the browser is built on: `sdl3` (3.2 or newer), or `sdl2` (2.0.18 or newer), for the systems that have only SDL2 (Windows XP, the Amiga family). It is the same browser either way; with SDL2, Windows has its own save dialog and elsewhere a saved page goes straight into the Downloads folder, the system's light or dark theme is read only on Windows, and the watchdog starts the browser with the system's process calls. SDL2 is the system's when installed, else the release pinned in `subprojects/sdl2.wrap`, built statically; `--force-fallback-for=sdl2` takes the pinned release even then, as for a system whose SDL2 is sdl2-compat (SDL2's API over SDL3). See [porting-to-sdl.md](porting-to-sdl.md), stage 6.6. |
+| `sdl` | `sdl3` | The SDL the browser is built on: `sdl3` (3.2 or newer), or `sdl2` (2.0.18 or newer), for the systems that have only SDL2 (Windows XP, the Amiga family). It is the same browser either way; with SDL2, Windows has its own save dialog and elsewhere a saved page goes straight into the Downloads folder, and the system's light or dark theme is read only on Windows. SDL2 is the system's when installed, else the release pinned in `subprojects/sdl2.wrap`, built statically; `--force-fallback-for=sdl2` takes the pinned release even then, as for a system whose SDL2 is sdl2-compat (SDL2's API over SDL3). See [porting-to-sdl.md](porting-to-sdl.md), stage 6.6. |
 | `audio` | `auto` | Enable in-process audio playback (needs SDL3 3.2 or newer, or SDL2 2.0.18 or newer with `-Dsdl=sdl2`). |
 | `crypto` | `openssl` | The crypto library behind Web Crypto, random numbers and Safe Browsing hashes: `openssl` (OpenSSL's libcrypto from the system), or `mbedtls` for the portable build profile, Mbed TLS 3.6 from the system or else fetched and built as a subproject (`subprojects/mbedtls.wrap`). The `mbedtls` build lacks Ed25519 and Ed448, which Web Crypto then reports as not supported. HTTPS is libcurl's either way. |
 | `fontconfig` | `auto` | Find fonts through the system's fontconfig. `auto` uses it when it is installed (2.15 or newer); `disabled`, or a system without it, builds nsfc instead (`src/fc/`), which reads the platform's font folders itself with FreeType: `/usr/share/fonts`, `/usr/local/share/fonts`, the `fonts` folder of each `XDG_DATA_DIRS` entry, `~/.local/share/fonts` and `~/.fonts`; `%WINDIR%\Fonts` and the per-user font folder on Windows; the three `Library/Fonts` folders on macOS; then a `fonts` folder beside the executable and the folders named in `NS_FONT_PATH`. It needs no configuration files, and keeps what it found in `fonts.cache` in the browser's cache folder. `enabled` makes fontconfig required. See [porting-to-sdl.md](porting-to-sdl.md). |
@@ -460,8 +460,8 @@ supported range moves.
 ## Command line
 
 `weststar [options] [URL | FILE]` opens the start page, or the given URL
-or local file. A normal launch runs under a watchdog process that restarts
-the browser, with its session, after a crash or hang.
+or local file. After a crash, the next launch opens the start page as
+usual, with a short note that the browser crashed.
 
 | Option | Effect |
 |--------|--------|
@@ -471,7 +471,6 @@ the browser, with its session, after a crash or hang.
 | `--ignore-certificate-errors` | Open pages with a self-signed or otherwise untrusted TLS certificate, such as home lab servers, after a warning dialog. The page is marked not secure; its own subresources, `fetch()` calls and WebSockets to the same host load too, and other hosts stay fully verified. See [security-model.md](security-model.md#network). |
 | `--window-size=WxH` | Initial window size. |
 | `--render-driver=NAME` | SDL render driver for the window: `software`, `opengl`, `opengles2`, `vulkan` or `gpu`. The default, `auto`, lets SDL choose and draws in software on a Linux machine without a GPU. `SDL_RENDER_DRIVER` in the environment takes precedence. |
-| `--no-watchdog` | Run without the watchdog. |
 | `--print-config` | Print the effective configuration and exit. |
 | `--trace=FILE` | Write a Chrome trace-event JSON of frame phases, relayouts, scripts, fetches and decodes, for Perfetto (ui.perfetto.dev) or `chrome://tracing`. Works in the GUI and headless. |
 | `--` | End of options: every argument after it is a URL or file, never an option. The URL and file handlers are registered this way (`weststar -- "%1"`), so a URL passed in by another program cannot add options. |
@@ -481,7 +480,7 @@ the browser, with its session, after a crash or hang.
 The browser can render without a display, which is how the fixtures are
 exercised and how behaviour can be scripted. Any of `--headless`,
 `--dump=`, `--export=`, `--eval=`, `--act=`, `--inspect=`, `--inspect-at=`
-or `--wpt` selects it; headless runs are never supervised by the watchdog.
+or `--wpt` selects it.
 
 ```sh
 # Dump a page to PNG
@@ -536,7 +535,7 @@ These environment variables override the file:
 | `NS_RENDER_DRIVER` | SDL render driver, as for `--render-driver`. |
 | `NS_JS_EVAL_BUDGET_MS` | Time one script may run before it is interrupted (`js_eval_budget_ms`, default 60000, at most 3600000). JetStream 2 needs more than the default: each of its benchmarks runs as one script for minutes on an interpreter. |
 | `NS_PRIVATE` | Start in private mode. |
-| `NS_NO_WATCHDOG`, `NS_NO_CACHE`, `NS_NO_IMAGES`, `NS_NO_LOCAL_STORAGE`, `NS_NO_HTTPS_FIRST`, `NS_NO_PRELOAD_SCAN`, `NS_NO_ASYNC_IMG_DECODE`, `NS_NO_HARDEN_ALLOC` | Turn the matching feature off. |
+| `NS_NO_CACHE`, `NS_NO_IMAGES`, `NS_NO_LOCAL_STORAGE`, `NS_NO_HTTPS_FIRST`, `NS_NO_PRELOAD_SCAN`, `NS_NO_ASYNC_IMG_DECODE`, `NS_NO_HARDEN_ALLOC` | Turn the matching feature off. |
 
 Others the browser reads:
 
