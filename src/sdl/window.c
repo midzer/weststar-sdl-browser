@@ -10,6 +10,7 @@
 #include "plat/ns_env.h"
 #include "plat/ns_fs.h"
 
+#include "crashmark.h"
 #include "guitest.h"
 #include "icons.h"
 #include "mainloop.h"
@@ -43,6 +44,9 @@
 #define MENU_W        250.0f
 #define MENU_ROW      26.0f
 #define STATUS_H      22.0f
+#define NOTICE_H      30.0f
+#define NOTICE_TOP    8.0f
+#define NS_CRASH_NOTE_SECONDS 15
 #define ADDRESS_MAX   8192
 #define FIND_MAX      512
 #define MENU_BOOKMARKS 10
@@ -74,8 +78,6 @@ typedef struct {
     ns_bookmarks *bookmarks;
     char         *home_url;
     gboolean      private_mode;
-    char         *session_path;
-    guint         session_timer;
     int           init_w, init_h;
 } App;
 
@@ -121,6 +123,8 @@ struct NsWindow {
     char          *status;           /* transient status, e.g. a hovered link */
     char          *status_note;      /* "Done", "Saved to ..." */
     guint          note_timer;
+    char          *page_notice;      /* over the top of the page, e.g. after a crash */
+    guint          page_notice_timer;
     gboolean       loading;
     gboolean       page_focus_wanted;
 
@@ -261,6 +265,29 @@ set_note(NsWindow *w, const char *text)
     if (w->note_timer)
         ns_loop_source_remove(w->note_timer);
     w->note_timer = w->status_note ? ns_loop_timeout_add_seconds(NULL, 5, note_expire, w) : 0;
+    mark_dirty(w);
+}
+
+static gboolean
+page_notice_expire(gpointer data)
+{
+    NsWindow *w = data;
+    w->page_notice_timer = 0;
+    g_clear_pointer(&w->page_notice, g_free);
+    mark_dirty(w);
+    return NS_SOURCE_REMOVE;
+}
+
+/* A notice over the top of the page; page loads leave it in place. */
+static void
+show_page_notice(NsWindow *w, const char *text, guint seconds)
+{
+    g_free(w->page_notice);
+    w->page_notice = g_strdup(text);
+    if (w->page_notice_timer)
+        ns_loop_source_remove(w->page_notice_timer);
+    w->page_notice_timer = ns_loop_timeout_add_seconds(NULL, seconds,
+                                                       page_notice_expire, w);
     mark_dirty(w);
 }
 
@@ -1108,6 +1135,30 @@ build_status(NsWindow *w, struct nk_context *ctx)
     nk_end(ctx);
 }
 
+static void
+build_page_notice(NsWindow *w, struct nk_context *ctx)
+{
+    if (!w->page_notice)
+        return;
+    const NsUiTheme *t = ns_ui_theme();
+    const struct nk_user_font *font = ns_nk_font(w->nk, NS_NK_FONT_NORMAL);
+    const char *text = w->page_notice;
+    float tw = font->width(font->userdata, font->height, text, (int)strlen(text));
+    float bw = MIN(tw + 32, win_w_ui(w) - 16);
+    float top = (w->chromeless_mode ? 0 : TB_H) + NOTICE_TOP;
+    ctx->style.window.fixed_background = nk_style_item_color(nkc(t->popup));
+    ctx->style.window.padding = nk_vec2(16, 4);
+    if (nk_begin(ctx, "page-notice",
+                 nk_rect(MAX(8.0f, (win_w_ui(w) - bw) / 2), top, bw, NOTICE_H),
+                 NK_WINDOW_BORDER | NK_WINDOW_NO_SCROLLBAR | NK_WINDOW_NO_INPUT)) {
+        nk_layout_row_dynamic(ctx, NOTICE_H - 10, 1);
+        nk_style_push_font(ctx, font);
+        nk_label_colored(ctx, text, NK_TEXT_CENTERED, nkc(t->text));
+        nk_style_pop_font(ctx);
+    }
+    nk_end(ctx);
+}
+
 /* Builds this turn's chrome and draws it into the chrome layer. */
 static void
 build_chrome(NsWindow *w)
@@ -1125,6 +1176,9 @@ build_chrome(NsWindow *w)
       if (w->find_open)
           build_find(w, ctx);
       build_status(w, ctx);
+    }
+    build_page_notice(w, ctx);
+    if (!w->chromeless_mode) {
       if (w->menu == MENU_APP)
           build_app_menu(w, ctx);
       else if (w->menu == MENU_CONTEXT)
@@ -1602,6 +1656,8 @@ window_close(NsWindow *w)
     g_app.windows = g_list_remove(g_app.windows, w);
     if (w->note_timer)
         ns_loop_source_remove(w->note_timer);
+    if (w->page_notice_timer)
+        ns_loop_source_remove(w->page_notice_timer);
     ns_page_view_close(w->view);
     ns_nk_free(w->nk);
     if (w->cursor)
@@ -1614,6 +1670,7 @@ window_close(NsWindow *w)
     g_free(w->ctx_link);
     g_free(w->status);
     g_free(w->status_note);
+    g_free(w->page_notice);
     g_free(w->cursor_name);
     g_free(w);
     if (!g_app.windows)
@@ -1679,46 +1736,6 @@ on_idle(gpointer user_data)
         if (g_list_find(g_app.windows, l->data))
             window_present(l->data);
     g_list_free(copy);
-}
-
-static gboolean
-session_url_recoverable(const char *u)
-{
-    return u && (g_str_has_prefix(u, "http://") || g_str_has_prefix(u, "https://") ||
-                 g_str_has_prefix(u, "ftp://") || g_str_has_prefix(u, "file://"));
-}
-
-/* Writes the first window's URL to the session file (empty when private). */
-static gboolean
-write_session_cb(gpointer data)
-{
-    (void)data;
-    if (!g_app.session_path)
-        return NS_SOURCE_REMOVE;
-    NsWindow *w = g_app.windows ? g_app.windows->data : NULL;
-    const char *url = w ? ns_page_view_url(w->view) : NULL;
-    char *contents = w && !w->private_mode && session_url_recoverable(url)
-                   ? g_strconcat(url, "\n", NULL) : g_strdup("");
-    ns_fs_set_contents(g_app.session_path, contents, -1);
-    g_free(contents);
-    return NS_SOURCE_CONTINUE;
-}
-
-static char *
-recovered_url(const char *session_path)
-{
-    char *contents = NULL, *found = NULL;
-    if (!ns_fs_get_contents(session_path, &contents, NULL))
-        return NULL;
-    char **lines = g_strsplit(contents, "\n", -1);
-    for (int i = 0; lines && lines[i]; i++)
-        if (session_url_recoverable(lines[i])) {
-            g_free(found);
-            found = g_strdup(lines[i]);
-        }
-    g_strfreev(lines);
-    g_free(contents);
-    return found;
 }
 
 /* With --ignore-certificate-errors, asks before the first connection is made. */
@@ -1796,8 +1813,8 @@ clear_http_caches(gboolean at_exit)
 }
 
 int
-ns_sdl_app_run(const char *startup_url, const char *session_path,
-               gboolean recover, gboolean private_mode, gboolean chromeless_mode)
+ns_sdl_app_run(const char *startup_url, gboolean private_mode,
+               gboolean chromeless_mode)
 {
     clear_http_caches(FALSE);
     setlocale(LC_NUMERIC, "C");
@@ -1813,44 +1830,31 @@ ns_sdl_app_run(const char *startup_url, const char *session_path,
     g_app.home_url = g_strdup(cfg && cfg->home_url && *cfg->home_url
                               ? cfg->home_url : "about:start");
     g_app.private_mode = private_mode;
-    g_app.session_path = g_strdup(session_path);
     configure_media_inputs();
     apply_color_scheme(FALSE);
 
-    char *recovered = NULL;
-    if (recover && !private_mode && session_path)
-        recovered = recovered_url(session_path);
-    const char *first = recovered ? recovered
-                      : startup_url ? startup_url : g_app.home_url;
     int status = 0;
-    if (ns_net_ignore_cert_errors() && !confirm_ignored_cert_errors()) {
-        first = NULL;
-        status = 0;
-    } else {
-        NsWindow *w = window_new(first, private_mode, chromeless_mode);
+    if (!ns_net_ignore_cert_errors() || confirm_ignored_cert_errors()) {
+        gboolean crashed = ns_crashmark_open();
+        NsWindow *w = window_new(startup_url ? startup_url : g_app.home_url,
+                                 private_mode, chromeless_mode);
         if (!w) {
             status = 1;
         } else {
-            if (recovered)
-                set_note(w, ns_i18n("Recovered the previous session after "
-                                    "an unexpected exit"));
-            if (g_app.session_path)
-                g_app.session_timer = ns_loop_timeout_add_seconds(
-                    NULL, 4, write_session_cb, NULL);
+            if (crashed)
+                show_page_notice(w, ns_i18n("Weststar crashed the last time it ran."),
+                                 NS_CRASH_NOTE_SECONDS);
             ns_guitest_start(w->win);
             ns_sdl_loop_run(on_event, on_idle, NULL);
         }
     }
-    g_free(recovered);
     while (g_app.windows)
         window_close(g_app.windows->data);
-    if (g_app.session_timer)
-        ns_loop_source_remove(g_app.session_timer);
+    ns_crashmark_close();
     ns_audio_shutdown();
     if (g_app.bookmarks)
         ns_bookmarks_free(g_app.bookmarks);
     g_free(g_app.home_url);
-    g_free(g_app.session_path);
     clear_http_caches(TRUE);
     SDL_Quit();
     return status;

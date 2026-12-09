@@ -420,8 +420,8 @@ ns_security_refuse_root(void)
                   "NS_ALLOW_ROOT is set");
         return TRUE;
     }
-    /* Set below once the user agreed, so the browser the watchdog starts
-     * from this process does not ask again. */
+    /* Set below once the user agreed, so a browser started from this
+     * process does not ask again. */
     if (ns_env_flag("NS_ADMIN_AGREED")) return TRUE;
     if (!ns_env_flag("NS_DEELEVATED") && ns_win_relaunch_deelevated()) {
         g_warning("weststar: dropped Administrator rights by relaunching "

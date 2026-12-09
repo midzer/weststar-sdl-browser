@@ -5,6 +5,7 @@ weststar_sdl_sources = files(
   '../libnorthstar.c',
   '../page_session.c',
   '../threaddump.c',
+  'crashmark.c',
   'enginethread.c',
   'guitest.c',
   'icons.c',

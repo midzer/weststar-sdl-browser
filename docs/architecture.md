@@ -15,10 +15,6 @@ per-tab or per-origin renderer process; every page shares one address
 space.
 
 ```
- watchdog supervisor  (watchdog.c, GUI launches only)
-    │  re-executes the binary with --watchdog-child,
-    │  restarts it on crash or hang, restores the session
-    ▼
  browser process  (appmain.c → src/sdl/)
     ├─ main thread: SDL windows, Nuklear chrome, page views (src/sdl/*.c)
     ├─ engine thread "ns-engine", own GMainContext         (enginethread.c)
@@ -34,24 +30,21 @@ space.
     └─ download threads                                     (src/sdl/window.c)
 
  headless / tooling  (--headless, --dump=, --export=, --eval=, --act=, --wpt, …)
-    the same binary, never supervised, no window           (headless.c)
+    the same binary, no window                             (headless.c)
 ```
 
 - **Entry point** (`appmain.c`) — handles `--version`, refuses to run
-  privileged, loads the UI catalogue and configuration, decides whether to
-  supervise, applies the sandbox, parses the remaining flags and starts
-  either the SDL shell or the headless driver.
-- **Watchdog supervisor** (`watchdog.c`) — a normal GUI launch first
-  becomes a small parent that initialises no network, sandbox or UI and
-  runs the real browser as a child (`--watchdog-child`). The child beats
-  a counter from the main loop every two seconds; a thread in the
-  child exits it when the beat stops for 60 seconds plus the configured
-  JavaScript budget. The supervisor restarts a crashed or hung child with
-  the saved session, and gives up after more than five failures within a
-  minute. It is on by default (`--no-watchdog`, `NS_NO_WATCHDOG` or the
-  `watchdog_enabled` setting turn it off); headless and tooling runs are
-  never supervised. A hang on the engine thread alone does not stop the
-  heartbeat, since it is the main loop that beats.
+  privileged, loads the UI catalogue and configuration, applies the
+  sandbox, parses the remaining flags and starts either the SDL shell or
+  the headless driver.
+- **After a crash** (`src/sdl/crashmark.c`) — there is no supervisor
+  process and nothing is restored. Each GUI instance, private ones
+  included, holds an exclusive lock on its own `running-<id>` file in the
+  configuration directory and deletes it on a clean exit. At startup a
+  `running-` file whose lock is free was left by an instance that
+  crashed: the launch deletes it, opens the start page (or the URL given)
+  as usual and shows "Weststar crashed the last time it ran." over the
+  top of the page for 15 seconds. The file holds no data.
 - **SDL shell** (`src/sdl/window.c`) — one SDL window per browser
   window, with its chrome built every frame with Nuklear
   (`src/sdl/nkui.c`): back, forward, reload/stop, home, the address bar,
@@ -343,7 +336,6 @@ will come back in a form that does not need Cairo (see
 | `fetch_policy.c` | The request policy every subresource passes: `file:` access, mixed content and CSP by destination. |
 | `safebrowsing.c` | Phishing/malware checks (local blocklist, then Google Safe Browsing) + interstitial. |
 | `safebrowsing_google.c` | Google Safe Browsing v5 local-list client: hash-prefix lists on disk, background updates, full-hash lookups on a match. |
-| `watchdog.c` | Supervisor that restarts the browser on crash or hang. |
 
 ## Third-party components
 
@@ -401,8 +393,7 @@ context). `NS_PANGO_SHAPE_CACHE=0` turns it off.
   console emit into it and `--debug` subscribes to it. It is mirrored to
   a file when `NS_LOG_FILE` is set (to that path, or by default
   `northstar-debug.log` under the user data directory); on Windows the
-  file is on unless `NS_NO_LOG_FILE` is set, and the watchdog points to
-  it when the browser cannot start.
+  file is on unless `NS_NO_LOG_FILE` is set.
 - **Developer tools** in the shell (console, network, performance, layout
   and elements panels) are served by the page view over `REQ_CONSOLE`,
   `REQ_EVAL` and `REQ_DUMP`.

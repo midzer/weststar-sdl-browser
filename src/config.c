@@ -180,7 +180,6 @@ static const cfg_field cfg_fields[] = {
     FB(local_storage_enabled, TRUE),
     FB(cache_enabled,         TRUE),
     FB(tls_allow_insecure_override, FALSE),
-    FB(watchdog_enabled,      TRUE),
     /* Windows: run as administrator without asking, once the user said
      * not to be asked again (src/security.c). */
     FB(allow_administrator,   FALSE),
@@ -266,7 +265,6 @@ static const struct { const char *env; const char *key; } env_disable[] = {
     { "NS_NO_CACHE",         "cache_enabled"         },
     { "NS_NO_LOCAL_STORAGE", "local_storage_enabled" },
     { "NS_NO_IMAGES",        "images_enabled"        },
-    { "NS_NO_WATCHDOG",      "watchdog_enabled"      },
     { "NS_NO_HTTPS_FIRST",   "https_first"           },
     { "NS_NO_HARDEN_ALLOC",  "harden_allocator"      },
     { "NS_NO_PRELOAD_SCAN",  "speculative_preload"   },
@@ -568,7 +566,6 @@ ns_config_dump(void)
     g_string_append_printf(s, "local_storage_enabled = %s\n", c->local_storage_enabled ? "true" : "false");
     g_string_append_printf(s, "cache_enabled         = %s\n", c->cache_enabled ? "true" : "false");
     g_string_append_printf(s, "tls_allow_insecure_override = %s\n", c->tls_allow_insecure_override ? "true" : "false");
-    g_string_append_printf(s, "watchdog_enabled      = %s\n", c->watchdog_enabled ? "true" : "false");
     g_string_append_printf(s, "allow_administrator   = %s\n", c->allow_administrator ? "true" : "false");
     g_string_append_printf(s, "private_mode          = %s\n", c->private_mode ? "true" : "false");
     g_string_append_printf(s, "cache_cap_mb          = %d\n", c->cache_cap_mb);
