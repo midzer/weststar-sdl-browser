@@ -632,10 +632,14 @@ Each archive also holds `LICENSE`, `THIRD-PARTY-LICENSES.md` and
    (`gh workflow run release.yml --ref main`), which builds everything and
    leaves the files as the run's `weststar-X.Y.Z-release` artifact.
 4. Commit, then tag and push the tag:
-   `git tag -a vX.Y.Z -m "Weststar X.Y.Z" && git push origin vX.Y.Z`.
-   The workflow fails if the tag is not `v` and `meson.build`'s version.
+   `git tag -a vX.Y.Z -m "Weststar X.Y.Z" && git push origin vX.Y.Z`
+   (`X.Y.Z` without the `v` works as well).
+   The workflow fails if the tag is not `meson.build`'s version, with or
+   without a `v` in front.
 5. When the run is done, review the draft release "Weststar X.Y.Z" it
-   made on GitHub (files, notes), and publish it.
+   made on GitHub (files, notes), and publish it. A release made first on
+   GitHub, with a new tag, starts the workflow too; the files are then
+   attached to it, and its title and notes are kept.
 
 ## Definition of done
 

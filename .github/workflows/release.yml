@@ -1,8 +1,10 @@
 name: release
 
-# Pushing a tag vX.Y.Z builds the release archives and makes a draft GitHub
-# release of them, for the maintainer to review and publish by hand (see
-# "Releasing" in docs/building.md). Run by hand (workflow_dispatch), it is
+# Pushing a tag X.Y.Z or vX.Y.Z builds the release archives and makes a
+# draft GitHub release of them, for the maintainer to review and publish by
+# hand (see "Releasing" in docs/building.md). If a release of the tag was
+# made first on GitHub (which pushes the tag), the archives are attached to
+# it and its title and notes are left as they are. Run by hand (workflow_dispatch), it is
 # a dry run by default: everything is built and uploaded as workflow
 # artifacts, and no release is made.
 #
@@ -20,7 +22,7 @@ name: release
 
 on:
   push:
-    tags: ['v*']
+    tags: ['v[0-9]*', '[0-9]*']
   workflow_dispatch:
     inputs:
       dry_run:
@@ -70,7 +72,7 @@ jobs:
               publish=true
             fi
           elif [ "$DRY_RUN" = false ]; then
-            echo "::error::a release is made only from a tag v$version; run it on the tag, or as a dry run"
+            echo "::error::a release is made only from a tag $version or v$version; run it on the tag, or as a dry run"
             exit 1
           fi
           echo "Version $version, release: $publish"
@@ -210,7 +212,8 @@ jobs:
           retention-days: 14
 
   # Only on a tag: a draft release, which the maintainer reviews and
-  # publishes by hand. The only job that may write to the repository.
+  # publishes by hand, or the files attached to the tag's release if one
+  # was made first. The only job that may write to the repository.
   publish:
     name: Draft release
     needs: [version, collect]
@@ -230,6 +233,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
-            --draft --verify-tag --title "Weststar $VERSION" \
-            --notes-file release-notes.md dist/*
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber dist/*
+          else
+            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+              --draft --verify-tag --title "Weststar $VERSION" \
+              --notes-file release-notes.md dist/*
+          fi
