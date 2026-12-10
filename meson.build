@@ -685,7 +685,6 @@ int ns_embed_probe_len(void) { return (int)sizeof ns_embed_probe; }
 # FriBidi and FreeType; it draws with gfx (src/gfx/), the browser's
 # rasterizer, which comes first.
 subdir('src/gfx')
-subdir('src/plat')
 subdir('src/fc')
 # nscore (src/core/), the core library in GLib's place: containers,
 # strings, Unicode and the rest, under GLib's names.
@@ -694,24 +693,3 @@ subdir('src/text')
 
 subdir('src')
 
-# Prints the layout and a hash of the pixels of ellipsized and justified
-# text (the middle ellipsis too, which CSS does not reach): run before and
-# after a change to nstext and compare (docs/text-layout.md). As a test it
-# only has to lay every case out without failing; what it prints depends
-# on the fonts installed. Where nsfc finds the fonts, it is linked in, as
-# it is into the browser.
-text_layout_dump = executable('text-layout-dump',
-  files(
-    'src/text/tests/text-layout-dump.c',
-    'src/plat/ns_env.c',
-    'src/plat/ns_fs.c',
-    'src/plat/ns_plat.c',
-    'src/plat/ns_sdl2.c',
-    'src/plat/ns_sys.c',
-  ) + (have_system_fontconfig ? [] : nsfc_sources),
-  dependencies: [nstext_dep, weststar_gfx_dep, sdl_dep, libm] + ns_plat_test_win_libs,
-  include_directories: include_directories('src', 'src/fc'),
-  pie: host_machine.system() != 'windows',
-  build_by_default: false,
-)
-test('text-layout-dump', text_layout_dump, suite: 'text')

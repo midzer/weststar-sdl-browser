@@ -101,7 +101,7 @@ So the shell goes first, and Cairo after it:
       `src/plat/ns_crypto.h`, with OpenSSL (the default) or Mbed TLS
       (`-Dcrypto=mbedtls`, fetched as a subproject) behind it; the
       `mbedtls` build lacks only EdDSA, reported as NotSupportedError.
-      `data/fixtures/webcrypto.html` checks both in CI. (TLS for HTTPS is
+      `data/fixtures/webcrypto.html` checked both in CI until 1.0.3. (TLS for HTTPS is
       libcurl's, built against whatever TLS library the platform has.)
       The CA certificates are done too: `-Dca_bundle=<file>` compiles a
       PEM file into the browser, handed to libcurl from memory where the
@@ -179,13 +179,10 @@ So the shell goes first, and Cairo after it:
       sorts are stable merge sorts as GLib's are; `ns_str_hash` is GLib's
       string hash; the log line is GLib's (`** (process:PID): WARNING **:
       hh:mm:ss.mmm: message`), with G_DEBUG's `fatal-warnings` and
-      `fatal-criticals` and G_MESSAGES_DEBUG honoured. The tests in
-      `src/core/` check known answers and round trips, and, where GLib is
-      installed, run each function beside GLib's on the same input
-      (`meson test --suite nscore`: `nscore-vs-glib` and
-      `nscore-unicode-vs-glib`). That is the only use of GLib left: CI
-      installs GLib's development package for these tests alone, and
-      checks that the browser links no GLib library and that none of its
+      `fatal-criticals` and G_MESSAGES_DEBUG honoured. Until 1.0.3,
+      tests in `src/core/` checked known answers and round trips, and ran
+      each function beside GLib's on the same input. CI no longer
+      installs GLib at all, and checks that the browser links no GLib library and that none of its
       sources reads a GLib header. (A system's HarfBuzz or Enchant may
       still load GLib for its own use.) Against `msvcrt.dll`, for Windows
       XP, nscore calls the C runtime's old file functions, `_stati64`,
@@ -303,9 +300,8 @@ So the shell goes first, and Cairo after it:
       byte-reversed, sorted and front-coded in blocks of 16, found by a
       binary search over the blocks) is made by `scripts/gen-psl-table.py`
       from the list of a pinned commit, checked by its SHA-256; the
-      header is committed, so a build needs no network. `meson test
-      --suite psl` checks known answers and, where libpsl is installed,
-      writes the table out as a list for libpsl to load and asks both
+      header is committed, so a build needs no network. Until 1.0.3
+      a test checked known answers and asked libpsl and the table both
       about every rule, names around each, edge cases and 200,000 names
       made of the rules' labels: all alike (libpsl before 0.23 differs on
       names with a trailing dot, which it took for an empty label, and
@@ -402,10 +398,9 @@ the two, now gone), and so that the test can draw every scene with both.
 While the engine moved over, `meson test -C builddir --suite gfx` drew
 sixteen scenes with gfx and with Cairo and compared the pixels, and
 compared `in_fill`, `in_stroke`, extents, `copy_path` and the current
-point. With Cairo gone from the build, the scenes are compared with
-reference images made at that point (`src/gfx/tests/ref/`, regenerated
-with `GFX_TEST_WRITE_REF=1` after an intended change), and the queries
-with fixed values; both CI workflows run it. Cairo 1.18.4 (Ubuntu 26.04)
+point. With Cairo gone from the build, the scenes were compared with
+reference images made at that point, until the test was removed in
+1.0.3. Cairo 1.18.4 (Ubuntu 26.04)
 draws only the outlines of mesh patches; canvas conic gradients, which
 are mesh patterns, were broken with such a Cairo and draw correctly since
 canvas moved to gfx. The known differences from Cairo were a level or two of anti-aliasing at edges, ties on
@@ -414,8 +409,7 @@ pixel, and the butt caps at the ends of an open curve, which gfx squares
 to the first and last flattened segment where Cairo uses the exact
 tangent.
 
-**Speed.** `meson test -C builddir --benchmark --verbose` (or
-`builddir/src/gfx/gfx-bench`) times twelve page-like workloads with gfx
+**Speed.** A benchmark (removed in 1.0.3) timed twelve page-like workloads with gfx
 and with Cairo. On Windows (Ryzen 5 9600X, `-O3`, Cairo 1.18.6 with
 pixman's SIMD), after the first optimisation pass, SSE2 for blending and
 bilinear sampling, a colour table for gradients and copying opaque images
@@ -553,14 +547,10 @@ folder beside the executable, leaving `NS_FONT_PATH` and the bundled
 fonts, as on a system with no fonts at all; the list it gives is not
 written to the cache.
 
-`meson test -C builddir --suite nsfc` checks patterns, character sets,
-the rules and the order with a handful of made-up fonts, and the bundled
-fonts of the build with the system's turned off, in both CI workflows;
-the Linux `portable` job builds the browser with
-`-Dfontconfig=disabled -Dcrypto=mbedtls` on a machine without
-fontconfig's headers and checks that text is drawn, both with the
-system's fonts and with `NS_NO_SYSTEM_FONTS=1`, from the bundled ones
-alone.
+Until 1.0.3 a test checked patterns, character sets, the rules and
+the order with a handful of made-up fonts. The Linux `portable` CI job
+builds the browser with `-Dfontconfig=disabled -Dcrypto=mbedtls` on a
+machine without fontconfig's headers.
 
 ## The chrome: Nuklear
 
@@ -718,8 +708,7 @@ What comes out, against `NS_LAYERS=0`:
 
 - `--dump=png` of `data/fixtures/layers-fixed.html?set=exact` and
   `layers-anim.html?set=exact` at `--time-ms=1200`, where every layer
-  moves by whole pixels, is identical byte for byte (both CI workflows
-  check this). Without `set=exact` the fixed header's text on its
+  moves by whole pixels, was identical byte for byte (CI checked this until 1.0.3). Without `set=exact` the fixed header's text on its
   translucent background is one or two levels apart in 1122 pixels
   (8-bit rounding: text drawn onto the page through the background,
   against text drawn onto the background in a buffer that is then drawn

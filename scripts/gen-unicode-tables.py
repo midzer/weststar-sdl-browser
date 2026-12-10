@@ -11,8 +11,7 @@ pinned below, so a build needs neither GLib nor the network:
 
 The UCD files are downloaded from unicode.org into CACHE_DIR when they are
 not there yet (UnicodeData.txt, CaseFolding.txt, SpecialCasing.txt,
-Scripts.txt, CompositionExclusions.txt, DerivedNormalizationProps.txt;
-NormalizationTest.txt too, which only the tests read).
+Scripts.txt, CompositionExclusions.txt, DerivedNormalizationProps.txt).
 
 The tables follow what GLib's gen-unicode-tables.pl makes of the same
 files, so that nscore answers as GLib does: the categories and scripts are
@@ -33,7 +32,7 @@ UCD_URL = 'https://www.unicode.org/Public/%s/ucd/' % UCD_VERSION
 FILES = [
     'UnicodeData.txt', 'CaseFolding.txt', 'SpecialCasing.txt',
     'Scripts.txt', 'CompositionExclusions.txt',
-    'DerivedNormalizationProps.txt', 'NormalizationTest.txt',
+    'DerivedNormalizationProps.txt',
 ]
 MAX_CP = 0x110000
 

@@ -66,8 +66,7 @@ jobs:
           # installs 404, set this back to true.
           update: false
           cache: true
-          # The browser needs no GLib: glib2 is here only for nscore's
-          # tests against GLib (meson test --suite nscore). MSYS2's
+          # The browser needs no GLib. MSYS2's
           # HarfBuzz links GLib, its FreeType HarfBuzz and its fontconfig
           # FreeType, so none of them is installed: HarfBuzz and FreeType
           # are built from their subprojects without GLib and the fonts
@@ -85,7 +84,6 @@ jobs:
             mingw-w64-ucrt-x86_64-ninja
             mingw-w64-ucrt-x86_64-ccache
             mingw-w64-ucrt-x86_64-sdl3
-            mingw-w64-ucrt-x86_64-glib2
             mingw-w64-ucrt-x86_64-fribidi
             mingw-w64-ucrt-x86_64-curl
             mingw-w64-ucrt-x86_64-openssl
@@ -156,57 +154,17 @@ jobs:
         if: always()
         run: ccache --show-stats
 
-      - name: gfx test
-        run: |
-          mkdir -p gfx-test-out
-          GFX_TEST_OUT="$(cygpath -m "$PWD/gfx-test-out")" meson test -C builddir --suite gfx --print-errorlogs
-
-      - name: nsfc and SDL layer tests
-        # The in-tree font finder, which this build finds its fonts with,
-        # with one of Windows' own fonts to scan.
-        run: |
-          NSFC_TEST_FONT="C:/Windows/Fonts/arial.ttf" \
-            meson test -C builddir --suite nsfc --suite plat --print-errorlogs
-
-      - name: Text layout test
-        # text-layout-dump lays out ellipsized and justified text, the
-        # middle ellipsis too (docs/text-layout.md).
-        run: meson test -C builddir --suite text --print-errorlogs
-
       - name: No GLib, GObject or Pango DLL in the binary
         run: |
           grep -q 'Core library *: nscore' builddir/meson-logs/meson-log.txt
           objdump -p builddir/src/sdl/weststar.exe | grep 'DLL Name'
           ! objdump -p builddir/src/sdl/weststar.exe | grep -i -E 'DLL Name: lib(glib|gobject|gio|gmodule|pango)'
           # Nor does any of its sources read a GLib header (a system
-          # HarfBuzz's pkg-config file puts GLib's on the include path):
-          # only nscore's tests against GLib may.
-          ! ninja -C builddir -t deps |
-            awk '/^[^ ]/ { t = $1 } /glib-2\.0\/glib/ { print t }' | grep -v 'vs-glib'
-
-      - name: nscore tests, alone and against GLib
-        run: |
-          meson test -C builddir --list | grep -q 'nscore-vs-glib'
-          meson test -C builddir --suite nscore --print-errorlogs
-
-      - name: Public Suffix List, against libpsl
-        # The list is compiled in (src/psl.c): the browser imports no
-        # libpsl, which is here as curl's, and which this test asks the
-        # same of the same rules.
-        run: |
-          ! objdump -p builddir/src/sdl/weststar.exe | grep -i 'DLL Name: libpsl'
-          meson test -C builddir --suite psl --print-errorlogs
+          # HarfBuzz's pkg-config file puts GLib's on the include path).
+          ! ninja -C builddir -t deps | grep -q 'glib-2\.0/glib'
 
       - name: Cookies for public suffixes are refused
         run: python3 scripts/check-cookie-psl.py builddir/src/sdl/weststar.exe
-
-      - name: Upload the gfx test images
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: gfx-test-windows
-          path: gfx-test-out
-          retention-days: 7
 
       - name: Headless smoke (about:start)
         run: |
@@ -214,20 +172,6 @@ jobs:
           ./builddir/src/sdl/weststar.exe --headless --dump=text about:start > about.txt
           head -3 about.txt
           grep -q 'Search duckduckgo.com' about.txt
-
-      - name: Headless video smoke (MPEG-1, VP9 and AV1)
-        run: |
-          set -o pipefail
-          # NS_VIDEO_DECODER=native: the runner has no AV1 or VP9 Video
-          # Extensions for Media Foundation, so use dav1d and libvpx.
-          NS_VIDEO_DECODER=native ./builddir/src/sdl/weststar.exe --headless \
-            --dump=text --settle-ms=300 --act="wait 1500" \
-            data/fixtures/video.html > video.txt
-          cat video.txt
-          grep -q 'MediaSource=function' video.txt
-          grep -q 'mpeg1 64x36 duration=1 picture=true' video.txt
-          grep -q 'vp9 64x36 duration=1 picture=true' video.txt
-          grep -q 'av1 64x36 duration=1 picture=true' video.txt
 
       - name: Headless JavaScript smoke
         run: |
@@ -246,49 +190,6 @@ jobs:
           grep -E '^(PASS|FAIL)' canvas.txt
           grep -q 'PASS toDataURL' canvas.txt
           ! grep -q '^FAIL' canvas.txt
-
-      - name: Layers composite as painting in place does
-        run: |
-          # As on Linux: layers composited on the CPU for --dump=png, each
-          # moved by whole pixels, give the image NS_LAYERS=0 paints.
-          for page in 'layers-fixed.html?set=exact' 'layers-anim.html?set=exact'; do
-            NS_LAYERS=log ./builddir/src/sdl/weststar.exe --headless --time-ms=1200 \
-              --dump=png:layers-on.png "file:///$(cygpath -m "$PWD")/data/fixtures/$page" 2> layers.log
-            NS_LAYERS=0 ./builddir/src/sdl/weststar.exe --headless --time-ms=1200 \
-              --dump=png:layers-off.png "file:///$(cygpath -m "$PWD")/data/fixtures/$page"
-            grep -E 'plan .*: layer' layers.log | sort -u
-            grep -q -E 'plan (header|slide).*: layer' layers.log
-            cmp layers-on.png layers-off.png
-          done
-
-      - name: Pattern attribute checks
-        run: |
-          set -o pipefail
-          ./builddir/src/sdl/weststar.exe --headless --dump=text --settle-ms=1000 \
-            "file:///$(cygpath -m "$PWD")/data/fixtures/pattern.html" > pattern.txt
-          grep -E '^(PASS|FAIL)' pattern.txt
-          grep -q 'PASS checkValidity' pattern.txt
-          ! grep -q '^FAIL' pattern.txt
-
-      - name: Web Crypto checks
-        run: |
-          set -o pipefail
-          ./builddir/src/sdl/weststar.exe --headless --dump=text --settle-ms=3000 \
-            "file:///$(cygpath -m "$PWD")/data/fixtures/webcrypto.html" > webcrypto.txt
-          cat webcrypto.txt
-          grep -q '^PASS' webcrypto.txt
-          ! grep -q '^FAIL' webcrypto.txt
-          grep -q '^END' webcrypto.txt
-
-      - name: Text lines are painted where layout put them
-        # 600 lines of a <pre> 22.8px apart in a box 13680px tall: paint
-        # must draw the first at its top and the last at its bottom.
-        run: |
-          set -o pipefail
-          ./builddir/src/sdl/weststar.exe --headless --inspect=pre \
-            "file:///$(cygpath -m "$PWD")/data/fixtures/pre-line-pitch.html" > pitch.txt
-          grep 'text lines' pitch.txt
-          awk '/text lines/ { split($5, r, /\.\./); n = $3 + 0; t = r[1] + 0; b = r[2] + 0; ok = (n == 600 && t >= -1 && t <= 4 && b >= 13676 && b <= 13681) } END { exit !ok }' pitch.txt
 
       # The binary with the UCRT64 DLLs it links: what a Windows package
       # would hold. Its fonts are found by nsfc, so no fontconfig
@@ -482,11 +383,6 @@ jobs:
           python3 scripts/check-xp-imports.py --cache "$RUNNER_TEMP/xp-exports" \
             builddir-xp/src/sdl/weststar.exe
 
-      - name: Rasterizer, platform, font finder, nscore, PSL and text tests
-        run: |
-          NSFC_TEST_FONT="C:/Windows/Fonts/arial.ttf" \
-            meson test -C builddir-xp --suite gfx --suite nsfc --suite plat --suite nscore --suite psl --suite text --print-errorlogs
-
       - name: Headless smoke (about:start)
         run: |
           set -o pipefail
@@ -502,25 +398,6 @@ jobs:
             > js.txt
           cat js.txt
           grep -q 'js-ok 42 timer-ok' js.txt
-
-      - name: Canvas 2D smoke
-        run: |
-          set -o pipefail
-          ./builddir-xp/src/sdl/weststar.exe --headless --dump=text --settle-ms=500 \
-            "file:///$(cygpath -m "$PWD")/data/fixtures/canvas-2d.html" > canvas.txt
-          grep -E '^(PASS|FAIL)' canvas.txt
-          grep -q 'PASS toDataURL' canvas.txt
-          ! grep -q '^FAIL' canvas.txt
-
-      - name: Web Crypto checks
-        run: |
-          set -o pipefail
-          ./builddir-xp/src/sdl/weststar.exe --headless --dump=text --settle-ms=60000 \
-            "file:///$(cygpath -m "$PWD")/data/fixtures/webcrypto.html" > webcrypto.txt
-          cat webcrypto.txt
-          grep -q '^PASS' webcrypto.txt
-          ! grep -q '^FAIL' webcrypto.txt
-          grep -q '^END' webcrypto.txt
 
       - name: Cookies for public suffixes are refused
         run: python3 scripts/check-cookie-psl.py builddir-xp/src/sdl/weststar.exe

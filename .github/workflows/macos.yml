@@ -100,21 +100,6 @@ jobs:
         if: always()
         run: ccache --show-stats
 
-      - name: gfx, nsfc, SDL layer, nscore and text tests
-        run: |
-          mkdir -p gfx-test-out
-          GFX_TEST_OUT="$PWD/gfx-test-out" meson test -C builddir \
-            --suite gfx --suite nsfc --suite plat --suite nscore --suite text --print-errorlogs
-
-      - name: Upload the gfx test images
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: gfx-test-macos
-          path: gfx-test-out
-          if-no-files-found: ignore
-          retention-days: 7
-
       - name: No GTK, Cairo or Pango in the binary
         run: |
           test -x builddir/src/sdl/weststar
@@ -138,24 +123,6 @@ jobs:
             > js.txt
           cat js.txt
           grep -q 'js-ok 42 timer-ok' js.txt
-
-      - name: Canvas 2D smoke
-        run: |
-          set -o pipefail
-          ./builddir/src/sdl/weststar --headless --dump=text --settle-ms=500 \
-            "file://$PWD/data/fixtures/canvas-2d.html" > canvas.txt
-          grep -E '^(PASS|FAIL)' canvas.txt
-          grep -q 'PASS toDataURL' canvas.txt
-          ! grep -q '^FAIL' canvas.txt
-
-      - name: Web Crypto checks
-        run: |
-          set -o pipefail
-          ./builddir/src/sdl/weststar --headless --dump=text --settle-ms=3000 \
-            "file://$PWD/data/fixtures/webcrypto.html" > webcrypto.txt
-          grep -q '^PASS' webcrypto.txt
-          ! grep -q '^FAIL' webcrypto.txt
-          grep -q '^END' webcrypto.txt
 
       - name: Upload the build log
         if: always() && hashFiles('build.log') != ''

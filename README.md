@@ -55,7 +55,8 @@ On Windows, use the same commands in an MSYS2 UCRT64 shell. Systems
 without SDL3 can build against SDL2 with `-Dsdl=sdl2`.
 [docs/building.md](docs/building.md) has the packages for each system,
 every build option (including the ones for small and old systems) and how
-releases are made. `meson test -C builddir` runs the tests.
+releases are made. Like Northstar, Weststar has no tests by policy; CI
+builds it and runs it headless on a few pages.
 
 ## Using it
 
