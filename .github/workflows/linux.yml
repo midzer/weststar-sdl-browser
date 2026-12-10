@@ -203,28 +203,38 @@ jobs:
     # in, and the C11 language level older toolchains stop at. GLib is
     # not installed at all. Algorithms mbedTLS lacks (EdDSA) must report
     # NotSupportedError (SKIP), never fail.
+    #
+    # It builds in the plain ubuntu:26.04 image, not on the runner itself:
+    # the runner image takes its packages from Ubuntu's amd64v3 variant,
+    # built for x86-64-v3 (AVX2). Linked against that variant's C library
+    # start files, the browser was marked as needing an x86-64-v3 CPU, and
+    # glibc refused to start it anywhere older ("CPU ISA level is lower
+    # than required", issue #19); the AppImage's bundled libraries were
+    # v3 builds too. The image's packages are built for baseline x86-64.
     name: gcc on ubuntu-26.04, portable profile
     runs-on: ubuntu-26.04
+    container: ubuntu:26.04
     timeout-minutes: 40
     env:
       DEBIAN_FRONTEND: noninteractive
       NS_ALLOW_ROOT: '1'
 
     steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-
+      # Before the checkout, so that it is a git clone.
       - name: Install build dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            build-essential pkg-config meson ninja-build git \
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            build-essential pkg-config meson ninja-build git jq \
             libsdl3-dev libcurl4-openssl-dev \
             libharfbuzz-dev libfribidi-dev \
             libfreetype-dev libsqlite3-dev libseccomp-dev \
             zlib1g-dev libbrotli-dev libzstd-dev \
             fonts-dejavu-core ca-certificates
+
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Configure and build
         run: |
@@ -303,7 +313,7 @@ jobs:
           VERSION: ${{ inputs.release_version }}
         run: |
           set -o pipefail
-          sudo apt-get install -y --no-install-recommends patchelf curl file
+          apt-get install -y --no-install-recommends patchelf curl file
           appimage="weststar-$VERSION-x86_64.AppImage"
           scripts/pack-appimage.sh "weststar-$VERSION-linux-x86_64" "$appimage"
           ./"$appimage" --appimage-extract-and-run --headless --dump=text about:start > appimage.txt
@@ -322,11 +332,11 @@ jobs:
           deb="weststar-$VERSION-amd64.deb"
           scripts/pack-deb.sh "weststar-$VERSION-linux-x86_64" "$deb"
           dpkg-deb --contents "$deb"
-          sudo apt-get install -y --no-install-recommends "./$deb"
+          apt-get install -y --no-install-recommends "./$deb"
           update-alternatives --query x-www-browser | grep -qx 'Alternative: /usr/bin/weststar'
           weststar --headless --dump=text about:start > deb.txt
           grep -q 'Search duckduckgo.com' deb.txt
-          sudo apt-get remove -y weststar
+          apt-get remove -y weststar
 
       - name: Upload the release archive
         if: inputs.release_version != ''
