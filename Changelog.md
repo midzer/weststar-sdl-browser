@@ -21,6 +21,11 @@ Weststar SDL Browser 1.0.2:
 * Pages show sooner. A load no longer waits three 16 ms ticks after the
   page goes quiet before its first frame: once the ready work is run and
   nothing is animating, the frame goes out at once, about 50 ms earlier.
+* Releases come with a Debian package, `weststar-<version>-amd64.deb`,
+  of the portable Linux build: installed under `/usr` with
+  `sudo apt install ./weststar-<version>-amd64.deb`, its dependencies
+  from the distribution, and offered as `x-www-browser`. It installs on
+  Ubuntu 26.04 and later. Made by `scripts/pack-deb.sh`.
 
 Weststar SDL Browser 1.0.1:
 ===========================

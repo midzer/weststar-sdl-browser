@@ -482,6 +482,25 @@ jobs:
           ./"$appimage" --appimage-extract-and-run --headless --dump=text about:start > appimage.txt
           grep -q 'Search duckduckgo.com' appimage.txt
 
+      # The same build as a Debian package (scripts/pack-deb.sh), its
+      # Depends worked out from the libraries it links. Installed here with
+      # apt, which must find every one of them, it starts and finds its data
+      # under /usr.
+      - name: Debian package
+        if: inputs.release_version != ''
+        env:
+          VERSION: ${{ inputs.release_version }}
+        run: |
+          set -o pipefail
+          deb="weststar-$VERSION-amd64.deb"
+          scripts/pack-deb.sh "weststar-$VERSION-linux-x86_64" "$deb"
+          dpkg-deb --contents "$deb"
+          sudo apt-get install -y --no-install-recommends "./$deb"
+          update-alternatives --query x-www-browser | grep -qx 'Alternative: /usr/bin/weststar'
+          weststar --headless --dump=text about:start > deb.txt
+          grep -q 'Search duckduckgo.com' deb.txt
+          sudo apt-get remove -y weststar
+
       - name: Upload the release archive
         if: inputs.release_version != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -490,6 +509,7 @@ jobs:
           path: |
             weststar-*-linux-x86_64.tar.gz
             weststar-*-x86_64.AppImage
+            weststar-*-amd64.deb
           if-no-files-found: error
           compression-level: 0
           retention-days: 7

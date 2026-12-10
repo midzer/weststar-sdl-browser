@@ -14,6 +14,7 @@ name: release
 #   weststar-<version>-windows-xp-i686.zip     windows.yml, winxp
 #   weststar-<version>-linux-x86_64.tar.gz     linux.yml, portable
 #   weststar-<version>-x86_64.AppImage         the same, as an AppImage
+#   weststar-<version>-amd64.deb               the same, as a Debian package
 #   weststar-<version>-source.tar.xz           meson dist, below
 #   SHA256SUMS
 
@@ -159,7 +160,7 @@ jobs:
       - name: SHA256SUMS
         working-directory: dist
         run: |
-          for f in windows-x64.zip windows-x64-setup.exe windows-xp-i686.zip linux-x86_64.tar.gz x86_64.AppImage source.tar.xz; do
+          for f in windows-x64.zip windows-x64-setup.exe windows-xp-i686.zip linux-x86_64.tar.gz x86_64.AppImage amd64.deb source.tar.xz; do
             test -f "weststar-$VERSION-$f"
           done
           sha256sum weststar-* > SHA256SUMS
