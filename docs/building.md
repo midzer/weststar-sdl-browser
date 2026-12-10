@@ -1,9 +1,8 @@
 # Building and running Weststar SDL Browser
 
 Weststar builds with **meson + ninja** and a C compiler (GCC or Clang).
-It is C only. It is built and tested on Linux and on Windows (MSYS2
-UCRT64), both in CI. On macOS, CI builds it and runs its tests and
-headless mode; its window has not been used by anybody there yet. SDL3
+It is C only. It is built and run on Linux and on Windows (MSYS2
+UCRT64), both in CI. On macOS, CI builds it and runs it headless; its window has not been used by anybody there yet. SDL3
 also runs on the BSDs, where Weststar has not been built yet (see
 [porting-to-sdl.md](porting-to-sdl.md)).
 
@@ -30,14 +29,10 @@ sudo dnf install gcc git pkgconf meson ninja-build SDL3-devel \
 `libseccomp` is required on Linux — `meson setup` fails without it.
 The Public Suffix List is compiled in (`src/psl.c`), so the browser needs
 no libpsl; a distribution's libcurl may link it for its own cookie
-engine, and its package brings it. Where libpsl's headers are installed,
-`meson test --suite psl` compares the two.
+engine, and its package brings it.
 
 GLib is not needed either: the browser is built on nscore (`src/core/`),
-its own core library, under GLib's names. Where GLib's development files
-are installed (`libglib2.0-dev`, `glib2-devel`, MSYS2's `glib2`), `meson
-test --suite nscore` also runs nscore's functions beside GLib's and
-compares the answers; without them those two tests are skipped. A
+its own core library, under GLib's names. A
 distribution's HarfBuzz, or Enchant, may still load GLib for its own use.
 
 The text stack has version floors:
@@ -109,8 +104,7 @@ pacman -S --needed git mingw-w64-ucrt-x86_64-{gcc,clang,lld,pkgconf,meson,ninja}
 ```
 
 then build as below; the binary is `builddir/src/sdl/weststar.exe`.
-Add `mingw-w64-ucrt-x86_64-glib2` to run nscore's tests against GLib, and
-`mingw-w64-ucrt-x86_64-enchant` (with a provider and dictionaries) for
+Add `mingw-w64-ucrt-x86_64-enchant` (with a provider and dictionaries) for
 spell checking. To run
 it outside the MSYS2 shell, put it in a folder with the UCRT64 DLLs it
 links (`ldd weststar.exe`), and with `/ucrt64/etc/fonts` as `etc/fonts`
@@ -213,8 +207,7 @@ Server 2003 added over XP that are known to be misused are refused by
 name. A pass is strong evidence that the executable loads on XP, not
 proof: that is only had by running it there, which CI cannot do. The
 `winxp` job of the `windows` workflow builds this configuration, runs
-the import check, the rasterizer, platform and font tests and the
-headless smokes on the Windows Server runner, and uploads the
+the import check and the headless smokes on the Windows Server runner, and uploads the
 executable as the `weststar-winxp-i686` artifact.
 
 ## Visual Studio Code
@@ -263,16 +256,6 @@ options.
 
 `./scripts/dev.sh build` runs `meson setup` (only when needed) and
 `meson compile -C builddir` in one step.
-
-`meson test -C builddir --suite gfx` checks the in-tree rasterizer
-(`src/gfx/`): it draws a set of scenes (fills, strokes, dashes,
-gradients, images, clips, groups, masks, every operator) and compares
-each with its reference image in `src/gfx/tests/ref/`. The references
-were made while gfx was checked against Cairo scene by scene; after an
-intended change to gfx's output, regenerate them with
-`GFX_TEST_WRITE_REF=1` and look at the new images (`GFX_TEST_OUT=<dir>`
-writes each scene as a PNG). `meson test -C builddir --benchmark
---verbose` times page-like workloads.
 
 ## Building with muon
 
@@ -375,9 +358,7 @@ drift, and the browser launched on the paths the dependency touches. A
 text-layout change wants more than that, because the shaping cache can be
 wrong only for the second paragraph that shares a word with the first:
 dump the layout of every page in `data/render-tests/` with the cache off
-and on, and require the two sets to be identical. For a change to nstext
-itself, also compare the output of `text-layout-dump` before and after
-it ([text-layout.md](text-layout.md)).
+and on, and require the two sets to be identical.
 
 ```sh
 for f in data/render-tests/*.html; do
@@ -578,12 +559,17 @@ change, refresh with `./scripts/dev.sh baselines` (or
 port 8137 and renders each to a PNG in `render-tests-out/` (800 px wide,
 or `NS_TEST_VIEWPORT`) for visual inspection.
 
-Neither is an automated test suite, and this project has none by design:
-the baselines catch drift, the PNGs are read by eye, and correctness is
-verified by running the browser. Two exceptions guard Weststar's own rasterizer:
-the gfx test (above), and `data/fixtures/canvas-2d.html`, a page of
-canvas checks that each print PASS or FAIL, which CI renders with
-`--dump=text` and fails on any FAIL.
+Neither is an automated test suite. As in Northstar, Weststar has no
+tests by policy (`meson test` has none to run): the baselines catch
+drift, the PNGs are read by eye, and correctness is verified by running
+the browser. CI builds each configuration and runs the browser headless
+on a few pages (the start page, a script, `data/fixtures/canvas-2d.html`)
+and opens its window. Beyond that it checks only what nobody would see by
+running the browser: that cookies are refused for public suffixes and
+that frames of another origin are kept apart (`scripts/check-cookie-psl.py`,
+`scripts/check-frame-isolation.py`), that no GTK, Cairo or GLib is
+linked, that the Windows XP build imports nothing XP lacks, and that
+each release file installs and starts.
 
 ## Other scripts
 

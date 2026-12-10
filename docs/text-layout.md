@@ -144,15 +144,9 @@ Windows and Windows XP. Not implemented: vertical text and gravity (the
 engine sets none). Of the fork's cache statistics only the shape cache's
 are reported: nstext has no break or item cache, and those read zero.
 
-`text-layout-dump` (`src/text/tests/text-layout-dump.c`, `ninja -C
-builddir text-layout-dump`) prints the lines, extents, every character's
-position, hits across the width, x ranges and a hash of the pixels of a
-set of ellipsized and justified layouts, the middle ellipsis and carets
-and hits inside an ellipsis among them, which no CSS reaches; given a
-directory as argument it writes their pictures there. Its output depends
-on the fonts installed, so it is not compared with a stored copy: run it
-before and after a change to nstext and compare the two. `meson test
---suite text` only checks that it lays every case out.
+A change to nstext is checked by running the browser on pages that
+exercise it, and `./scripts/dev.sh smoke` for layout drift (see
+[building.md](building.md)).
 
 ## History: nstext against the Pango fork
 

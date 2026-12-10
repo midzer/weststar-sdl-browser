@@ -1,7 +1,7 @@
 /* Weststar SDL Browser — the Public Suffix List, compiled in.
  * The lookups follow libpsl 0.23's is_public_suffix() and
  * psl_registrable_domain() step by step, quirks included, so that the
- * answers are libpsl's (src/psl-test.c compares the two).
+ * answers are libpsl's.
  * Copyright 2026 Andreas Røsdal
  * SPDX-License-Identifier: GPL-3.0-or-later
  */

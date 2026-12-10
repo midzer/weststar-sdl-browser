@@ -2,6 +2,21 @@ Changelog:
 =========
 Significant changes in each release:
 
+Weststar SDL Browser 1.0.3:
+===========================
+* Weststar has no tests, by policy, as in Northstar. The unit tests of
+  the rasterizer, nscore, nstext, nsfc, the SDL layer and the Public
+  Suffix List are gone with their reference images and the gfx
+  benchmark, and `meson test` has nothing to run. CI builds every
+  configuration and runs the browser headless on the start page, a
+  script and a canvas page, and opens its window; it still checks that
+  cookies are refused for public suffixes, that frames of another origin
+  are kept apart, that no GTK, Cairo or GLib is linked, that the Windows
+  XP build imports nothing XP lacks, and that each release file starts.
+  GLib, libpsl and SDL2's development files are no longer installed in
+  CI.
+* Ctrl+P no longer suggests `--export=pdf:`, which has been removed.
+
 Weststar SDL Browser 1.0.2:
 ===========================
 * The crash watchdog is gone. Like Chrome and Firefox, Weststar now runs

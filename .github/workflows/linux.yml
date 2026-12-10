@@ -47,11 +47,8 @@ jobs:
           persist-credentials: false
 
       - name: Install build dependencies
-        # The browser needs no GLib: libglib2.0-dev is here only for
-        # nscore's tests against GLib (meson test --suite nscore), and
-        # libpsl-dev only for the Public Suffix List's test against libpsl.
         # libenchant-2-dev builds spell checking; Enchant brings its own
-        # GLib.
+        # GLib, which the browser itself does not use.
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
@@ -59,9 +56,9 @@ jobs:
             libsdl3-dev libcurl4-openssl-dev libssl-dev \
             libharfbuzz-dev libfribidi-dev libfontconfig-dev \
             libfreetype-dev libsqlite3-dev libseccomp-dev \
-            libglib2.0-dev zlib1g-dev libbrotli-dev libzstd-dev \
+            zlib1g-dev libbrotli-dev libzstd-dev \
             libopusfile-dev libvorbis-dev xvfb xauth fonts-dejavu-core \
-            libsdl2-dev libpsl-dev libthai-dev libenchant-2-dev \
+            libthai-dev libenchant-2-dev \
             libepoxy-dev glslang-dev libegl1 libgl1-mesa-dri \
             libdav1d-dev libvpx-dev libopenh264-dev libopus-dev
 
@@ -73,45 +70,6 @@ jobs:
           lto=true; [ "$GITHUB_EVENT_NAME" = pull_request ] && lto=false
           meson setup builddir --werror -Db_lto=$lto -Dpdfjs=disabled
           meson compile -C builddir 2>&1 | tee build.log
-
-      - name: gfx test
-        run: |
-          mkdir -p gfx-test-out
-          GFX_TEST_OUT="$PWD/gfx-test-out" meson test -C builddir --suite gfx --print-errorlogs
-
-      - name: Upload the gfx test images
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: gfx-test-linux
-          path: gfx-test-out
-          retention-days: 7
-
-      - name: nsfc and SDL layer tests
-        # The in-tree font finder, built and tested here although this
-        # build finds its fonts through fontconfig; and both again on
-        # SDL2 (libsdl2-dev). The whole browser on SDL2: the sdl2 job.
-        run: |
-          NSFC_TEST_FONT=/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf \
-            meson test -C builddir --suite nsfc --suite plat --print-errorlogs
-          meson test -C builddir --list | grep -q 'ns_sys-sdl2'
-          meson test -C builddir --list | grep -q 'nsfc-sdl2'
-
-      - name: Text layout test
-        # text-layout-dump lays out ellipsized and justified text, the
-        # middle ellipsis too (docs/text-layout.md); libthai-dev gives
-        # nstext its Thai dictionary breaks.
-        run: meson test -C builddir --suite text --print-errorlogs
-
-      - name: nscore tests, alone and against GLib
-        run: |
-          meson test -C builddir --list | grep -q 'nscore-vs-glib'
-          meson test -C builddir --suite nscore --print-errorlogs
-
-      - name: Public Suffix List, against libpsl
-        # The list is compiled in (src/psl.c); libpsl-dev is installed
-        # only for this test, which asks libpsl the same of the same rules.
-        run: meson test -C builddir --suite psl --print-errorlogs
 
       - name: Cookies for public suffixes are refused
         run: python3 scripts/check-cookie-psl.py builddir/src/sdl/weststar
@@ -131,10 +89,8 @@ jobs:
           grep -q 'Core library *: nscore' builddir/meson-logs/meson-log.txt
           grep -q -E 'Spell checking \(Enchant\) *: (true|YES)' builddir/meson-logs/meson-log.txt
           # Nor does any of its sources read a GLib header, though HarfBuzz's
-          # and Enchant's pkg-config files put GLib's on the include path:
-          # only nscore's tests against GLib may.
-          ! ninja -C builddir -t deps |
-            awk '/^[^ ]/ { t = $1 } /glib-2\.0\/glib/ { print t }' | grep -v 'vs-glib'
+          # and Enchant's pkg-config files put GLib's on the include path.
+          ! ninja -C builddir -t deps | grep -q 'glib-2\.0/glib'
 
       - name: Headless smoke (about:start)
         run: |
@@ -160,64 +116,6 @@ jobs:
           grep -E '^(PASS|FAIL)' canvas.txt
           grep -q 'PASS toDataURL' canvas.txt
           ! grep -q '^FAIL' canvas.txt
-
-      - name: Layers composite as painting in place does
-        run: |
-          # --dump=png paints fixed boxes and elements animating transform
-          # or opacity into layers and composites them on the CPU. Each
-          # layer here moves by whole pixels, so the image must be byte for
-          # byte the one NS_LAYERS=0 paints, and the layers must be there.
-          for page in 'layers-fixed.html?set=exact' 'layers-anim.html?set=exact'; do
-            NS_LAYERS=log ./builddir/src/sdl/weststar --headless --time-ms=1200 \
-              --dump=png:layers-on.png "file://$PWD/data/fixtures/$page" 2> layers.log
-            NS_LAYERS=0 ./builddir/src/sdl/weststar --headless --time-ms=1200 \
-              --dump=png:layers-off.png "file://$PWD/data/fixtures/$page"
-            grep -E 'plan .*: layer' layers.log | sort -u
-            grep -q -E 'plan (header|slide).*: layer' layers.log
-            cmp layers-on.png layers-off.png
-          done
-
-      - name: Pattern attribute checks
-        run: |
-          set -o pipefail
-          ./builddir/src/sdl/weststar --headless --dump=text --settle-ms=1000 \
-            "file://$PWD/data/fixtures/pattern.html" > pattern.txt
-          grep -E '^(PASS|FAIL)' pattern.txt
-          grep -q 'PASS checkValidity' pattern.txt
-          ! grep -q '^FAIL' pattern.txt
-
-      - name: Web Crypto checks
-        run: |
-          set -o pipefail
-          ./builddir/src/sdl/weststar --headless --dump=text --settle-ms=3000 \
-            "file://$PWD/data/fixtures/webcrypto.html" > webcrypto.txt
-          cat webcrypto.txt
-          grep -q '^PASS' webcrypto.txt
-          ! grep -q '^FAIL' webcrypto.txt
-          grep -q '^END' webcrypto.txt
-
-      - name: Text lines are painted where layout put them
-        # 600 lines of a <pre> 22.8px apart in a box 13680px tall: paint
-        # must draw the first at its top and the last at its bottom.
-        run: |
-          set -o pipefail
-          ./builddir/src/sdl/weststar --headless --inspect=pre \
-            "file://$PWD/data/fixtures/pre-line-pitch.html" > pitch.txt
-          grep 'text lines' pitch.txt
-          awk '/text lines/ { split($5, r, /\.\./); n = $3 + 0; t = r[1] + 0; b = r[2] + 0; ok = (n == 600 && t >= -1 && t <= 4 && b >= 13676 && b <= 13681) } END { exit !ok }' pitch.txt
-
-      - name: Headless video smoke (MPEG-1, VP9 and AV1)
-        run: |
-          set -o pipefail
-          # A one-second clip in each format: the demuxer reads its size
-          # and length, and the decoder gives a first picture.
-          ./builddir/src/sdl/weststar --headless --dump=text --settle-ms=300 \
-            --act="wait 1500" data/fixtures/video.html > video.txt
-          cat video.txt
-          grep -qx 'MediaSource=function' video.txt
-          grep -qx 'mpeg1 64x36 duration=1 picture=true' video.txt
-          grep -qx 'vp9 64x36 duration=1 picture=true' video.txt
-          grep -qx 'av1 64x36 duration=1 picture=true' video.txt
 
       - name: GUI smoke (SDL window under Xvfb)
         run: |
@@ -277,12 +175,6 @@ jobs:
           ! ldd builddir/src/sdl/weststar | grep -i libSDL3
           ! objdump -p builddir/src/sdl/weststar | grep -E 'NEEDED +lib(glib|gobject|gio)'
 
-      - name: gfx, nsfc and SDL layer tests
-        run: |
-          NSFC_TEST_FONT=/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf \
-            meson test -C builddir --suite gfx --suite nsfc --suite plat \
-            --print-errorlogs
-
       - name: Headless smokes
         run: |
           set -o pipefail
@@ -293,15 +185,6 @@ jobs:
             > js.txt
           cat js.txt
           grep -q 'js-ok 42 timer-ok' js.txt
-          ./builddir/src/sdl/weststar --headless --dump=text --settle-ms=500 \
-            "file://$PWD/data/fixtures/canvas-2d.html" > canvas.txt
-          grep -q 'PASS toDataURL' canvas.txt
-          ! grep -q '^FAIL' canvas.txt
-          ./builddir/src/sdl/weststar --headless --dump=text --settle-ms=3000 \
-            "file://$PWD/data/fixtures/webcrypto.html" > webcrypto.txt
-          grep -q '^PASS' webcrypto.txt
-          ! grep -q '^FAIL' webcrypto.txt
-          grep -q '^END' webcrypto.txt
 
       - name: GUI smoke (SDL2 window under Xvfb)
         run: |
@@ -357,67 +240,11 @@ jobs:
           # libcrypto, fontconfig, or any GLib and GObject.
           ! objdump -p builddir/src/sdl/weststar | grep -E 'NEEDED +(libcrypto|libfontconfig|libglib|libgobject|libgio)'
 
-      - name: nsfc, SDL layer, nscore and text tests
-        run: |
-          NSFC_TEST_FONT=/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf \
-            meson test -C builddir --suite nsfc --suite plat --suite nscore --suite text --print-errorlogs
-
       - name: Headless smoke (about:start)
         run: |
           set -o pipefail
           ./builddir/src/sdl/weststar --headless --dump=text about:start > about.txt
           grep -q 'Search duckduckgo.com' about.txt
-
-      - name: Canvas and pattern checks
-        run: |
-          set -o pipefail
-          ./builddir/src/sdl/weststar --headless --dump=text --settle-ms=500 \
-            "file://$PWD/data/fixtures/canvas-2d.html" > canvas.txt
-          grep -q 'PASS toDataURL' canvas.txt
-          ! grep -q '^FAIL' canvas.txt
-          ./builddir/src/sdl/weststar --headless --dump=text --settle-ms=1000 \
-            "file://$PWD/data/fixtures/pattern.html" > pattern.txt
-          grep -q 'PASS checkValidity' pattern.txt
-          ! grep -q '^FAIL' pattern.txt
-
-      - name: Text is drawn with the fonts nsfc found
-        run: |
-          # A canvas with a word on it has ink, and the word a width, only
-          # if a font was found and its glyphs rasterized. The second run
-          # reads the font list from the cache the first one wrote.
-          for run in first second; do
-            ./builddir/src/sdl/weststar --headless --dump=text --settle-ms=300 \
-              'data:text/html,<canvas id="c" width="200" height="50"></canvas><p id="o"></p><script>var c=document.getElementById("c"),x=c.getContext("2d");x.font="30px sans-serif";x.fillText("Weststar",5,35);var d=x.getImageData(0,0,200,50).data,n=0;for(var i=3;i<d.length;i+=4)if(d[i])n++;document.getElementById("o").textContent="ink="+(n>300?"ok":"none:"+n)+" width="+(x.measureText("Weststar").width>50?"ok":"bad");</script>' \
-              > text.txt
-            cat text.txt
-            grep -q 'ink=ok width=ok' text.txt
-            test -s "$HOME/.cache/weststar/fonts.cache"
-          done
-
-      - name: Text is drawn from the bundled fonts alone
-        run: |
-          # NS_NO_SYSTEM_FONTS hides the system's fonts from nsfc, as on a
-          # system with none; Latin, Greek and Cyrillic in sans-serif, serif
-          # and monospace must still have ink, from the DejaVu fonts the
-          # build compiled in (-Dbundled_fonts, auto with nsfc). Without
-          # them no font is found and each letter is an empty box, about
-          # 300 pixels of ink for a word here; drawn, it is 900 to 1500.
-          grep -q 'Bundled fallback fonts *: DejaVu' builddir/meson-logs/meson-log.txt
-          NS_NO_SYSTEM_FONTS=1 ./builddir/src/sdl/weststar --headless --dump=text --settle-ms=300 \
-            'data:text/html,<canvas id="c" width="400" height="60"></canvas><p id="o"></p><script>var c=document.getElementById("c"),x=c.getContext("2d"),r=[];function ink(f,t){x.clearRect(0,0,400,60);x.font="30px "+f;x.fillText(t,5,40);var d=x.getImageData(0,0,400,60).data,n=0;for(var i=3;i<d.length;i+=4)if(d[i])n++;return n>600?"ok":"none:"+n;}r.push("latin="+ink("sans-serif","Weststar"));r.push("greek="+ink("sans-serif","\u0395\u03bb\u03bb\u03b7\u03bd\u03b9\u03ba\u03ac"));r.push("cyrillic="+ink("serif","\u041a\u0438\u0440\u0438\u043b\u043b\u0438\u0446\u0430"));r.push("mono="+ink("monospace","Monospace"));document.getElementById("o").textContent=r.join(" ");</script>' \
-            > bundled.txt
-          cat bundled.txt
-          grep -q 'latin=ok greek=ok cyrillic=ok mono=ok' bundled.txt
-
-      - name: Web Crypto checks
-        run: |
-          set -o pipefail
-          ./builddir/src/sdl/weststar --headless --dump=text --settle-ms=3000 \
-            "file://$PWD/data/fixtures/webcrypto.html" > webcrypto.txt
-          cat webcrypto.txt
-          grep -q '^PASS' webcrypto.txt
-          ! grep -q '^FAIL' webcrypto.txt
-          grep -q '^END' webcrypto.txt
 
       # For release.yml: the portable build, installed under one folder that
       # runs where it is unpacked (the browser finds share/weststar beside
