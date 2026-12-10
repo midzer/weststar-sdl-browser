@@ -4,164 +4,42 @@
 [![windows](https://github.com/nordstjernen-web/weststar-sdl-browser/actions/workflows/windows.yml/badge.svg)](https://github.com/nordstjernen-web/weststar-sdl-browser/actions/workflows/windows.yml)
 [![macos](https://github.com/nordstjernen-web/weststar-sdl-browser/actions/workflows/macos.yml/badge.svg)](https://github.com/nordstjernen-web/weststar-sdl-browser/actions/workflows/macos.yml)
 
-Weststar SDL Browser is a fork of the
+Weststar is a small web browser built on [SDL](https://libsdl.org). It is
+a fork of the
 [Northstar Web Browser](https://github.com/nordstjernen-web/northstar-web-browser)
-in which GTK 4, Cairo and Pango have been replaced. The window, input,
-audio and platform services come from [SDL](https://libsdl.org): SDL3, or
-SDL2 for older systems. Pages and chrome are drawn by Weststar's own
-rasterizer, and text is laid out by Weststar's own text library on
-HarfBuzz, FriBidi and FreeType. The page engine is Northstar's
-hand-written C engine: lexbor for HTML parsing, its own CSS cascade and
-layout, QuickJS-ng for JavaScript, and libcurl for the network. It runs
-on Linux and Windows, and it builds for Windows XP and for macOS, where
-CI runs its tests and headless mode but nobody has used its window yet.
-The aim is a browser
-that runs wherever SDL does, including the Amiga family (AmigaOS 4,
-MorphOS, AROS).
+with GTK, Cairo and Pango replaced: SDL3 (or SDL2 on older systems) gives
+the window, input and sound, and Weststar draws pages, text and its own
+toolbar itself. The page engine is Northstar's hand-written C engine, with
+lexbor for HTML, QuickJS-ng for JavaScript and libcurl for the network.
 
-The current version is 1.0.2. It is licensed under the GNU General Public
-License, version 3 or later.
+It runs on Linux and Windows, and builds for Windows XP and macOS. The aim
+is a browser that runs wherever SDL does, the Amiga family included.
+
+The current version is 1.0.2, licensed under the GNU GPL, version 3 or
+later.
 
 ![Weststar 1.0.2 on Windows 11, showing its start page](docs/screenshot.png)
 
 ## Download
+
+[![Downloads of all releases](https://img.shields.io/github/downloads/nordstjernen-web/weststar-sdl-browser/total?style=flat-square&logo=github&label=downloads)](https://github.com/nordstjernen-web/weststar-sdl-browser/releases)
+[![Downloads of the latest release](https://img.shields.io/github/downloads/nordstjernen-web/weststar-sdl-browser/latest/total?style=flat-square&logo=github&label=latest%20release)](https://github.com/nordstjernen-web/weststar-sdl-browser/releases/latest)
 
 The [releases page](https://github.com/nordstjernen-web/weststar-sdl-browser/releases)
 has, for each release:
 
 | File | For |
 |------|-----|
-| `weststar-<version>-windows-x64-setup.exe` | Windows 10 and 11: an installer for the current user, with Start menu and desktop shortcuts and an uninstaller; no administrator rights are asked for |
-| `weststar-<version>-x86_64.AppImage` | Linux on x86-64: one file with SDL 3 inside it; make it executable and run it. Built on Ubuntu 26.04, it needs a glibc at least that new |
-
-Or build it from the sources: see [Building](#building).
-
-## Overview
-
-See [docs/porting-to-sdl.md](docs/porting-to-sdl.md) for the plan, what
-has been removed and why, and what is left.
-
-The main in-tree parts are:
-
-- **`src/gfx/`** is Weststar's own 2D rasterizer. It has Cairo's API
-  under a `gfx_` prefix and Cairo's pixel formats, which an SDL texture
-  takes as they are.
-- **`src/text/`** (nstext) is Weststar's own text layout. It provides
-  the `ns_pango_*` API the engine calls, written on HarfBuzz, FriBidi and
-  FreeType.
-  - Line breaking, bidi, ellipsis, justification and hit testing follow
-    Pango, so pages lay out as they did before.
-  - Glyphs are rasterized with FreeType into gfx.
-  - It replaced web-text-lib, an in-tree Pango fork, once it laid out
-    and painted every page as the fork did; CI compared the two until
-    the fork was removed. See [docs/text-layout.md](docs/text-layout.md).
-- **`src/core/`** (nscore) is Weststar's own core library in GLib's
-  place: containers, strings, Unicode, key files, logging. The engine's
-  sources still spell GLib's names (`g_string_new`, `#include <glib.h>`);
-  `src/core/glib.h` maps them onto nscore's `ns_` functions.
-- **`src/plat/`** is the platform layer over SDL: threads, locks, the
-  event loop, files, the environment, system information and crypto.
-- **`src/fc/`** (nsfc) finds fonts where fontconfig is not available. It
-  has DejaVu fonts compiled in for systems that have none.
-
-Tests and checks:
-
-- `meson test -C builddir` runs the rasterizer, platform, font and text
-  tests. The rasterizer's scenes are compared with reference images that
-  were checked against Cairo.
-- `meson test -C builddir --benchmark --verbose` times page-like
-  workloads.
-- `data/fixtures/` holds pages for headless checks. Some, such as
-  `canvas-2d.html` and `webcrypto.html`, print PASS or FAIL for each
-  check.
-
-CI runs these on Linux (with SDL3 and with SDL2), on Windows, on macOS,
-and for the Windows XP build.
-
-## Known limitations
-
-What is deliberately **not** in Weststar 1.0:
-
-- **WebGPU.** WebGL 1 and 2 are there (see [docs/webgl.md](docs/webgl.md)).
-- **A live camera picture.** `<video>` and Media Source Extensions are
-  there (YouTube plays), and `getUserMedia()` asks for permission and
-  lists the cameras on Linux, but its video track carries no pictures.
-- **Printing and PDF export** (`--export=pdf:`), removed with Cairo; they
-  will come back without it.
-- **Tabs.** Each page opens in a window of its own (Ctrl+N).
-- Parts of Northstar's GTK chrome not ported yet: the developer-tools
-  window, address-bar suggestions and the downloads list (downloads
-  report in the status bubble).
-- **An Amiga build** (AmigaOS 4, MorphOS, AROS), which the port aims at
-  but which does not exist yet.
-
-## Size
-
-Lines of C in `src/` (counted with `wc -l`, so comments and blank lines
-included), on 6 December 2026:
-
-| Part | Where | Lines |
-|------|-------|------:|
-| Page engine: HTML, CSS, layout, painting, JavaScript bindings, network | `src/*.c`, `src/*.h` | 234,390 |
-| Text layout and glyph rendering (nstext), with its Unicode tables | `src/text/` | 20,437 |
-| Platform layer over SDL: threads, event loop, files, system, crypto | `src/plat/` | 7,912 |
-| SDL shell: window, chrome, page view | `src/sdl/` | 6,710 |
-| 2D rasterizer | `src/gfx/` | 5,423 |
-| Audio | `src/audio/` | 5,512 |
-| Font finder (nsfc) | `src/fc/` | 2,945 |
-| Core library (nscore), with its Unicode tables and tests | `src/core/` | 19,735 |
-| Tests and benchmark | `src/*/tests/` | 2,293 |
-| **Total** | | **305,357** |
-
-Besides the C, `data/js/` holds 13,323 lines of JavaScript and CSS
-(polyfills, the PDF viewer, internal pages). The vendored libraries below
-are not counted.
-
-## Dependencies
-
-Libraries the build needs from the system:
-
-| Library | For |
-|---------|-----|
-| [SDL3](https://libsdl.org) ≥ 3.2, or SDL2 ≥ 2.0.18 with `-Dsdl=sdl2` | the window, input, audio output, threads, files |
-| [libcurl](https://curl.se) ≥ 8.5 | HTTP, HTTPS, WebSocket |
-| OpenSSL (libcrypto), or Mbed TLS with `-Dcrypto=mbedtls` | Web Crypto, random numbers, hashing |
-| HarfBuzz ≥ 8.3, FriBidi ≥ 1.0.6 | text shaping, bidirectional text |
-| FreeType | font metrics and rasterizing glyphs |
-| fontconfig ≥ 2.15, optional | finding fonts; without it (`-Dfontconfig=disabled`) the browser finds them itself |
-| SQLite | IndexedDB storage |
-| zlib | gzip, deflate, PNG output |
-| libseccomp (Linux only) | the engine's system-call sandbox |
-
-Optional, used when found: libepoxy and glslang (WebGL, `-Dwebgl`), dav1d,
-libvpx and OpenH264 (AV1, VP9 and H.264 video; on Windows Media
-Foundation decodes them instead), libopus (Opus sound in video), libavif
-(AVIF images), libvorbisfile and libopusfile (Ogg audio), libbrotlidec and
-libzstd (compressed responses), Enchant (spell checking, `-Dspellcheck`;
-it brings its own GLib), and PDF.js (the PDF viewer; `-Dpdfjs`).
-
-Vendored in the tree or fetched by meson as subprojects:
-[lexbor](https://github.com/lexbor/lexbor) (HTML parsing, URLs),
-[QuickJS-ng](https://github.com/quickjs-ng/quickjs) (JavaScript),
-[WAMR](https://github.com/bytecodealliance/wasm-micro-runtime)
-(WebAssembly), [Wuffs](https://github.com/google/wuffs) (PNG, APNG, GIF,
-BMP, JPEG and WebP decoding), [Nuklear](https://github.com/Immediate-Mode-UI/Nuklear)
-(the chrome), [pl_mpeg](https://github.com/phoboslab/pl_mpeg) and
-[minimp3](https://github.com/lieff/minimp3) (audio decoding), and the
-[Public Suffix List](https://publicsuffix.org/) (which cookies a site may
-set, and which hosts are one site; `src/psl-table.h`, generated from a
-pinned version of the list). SDL2,
-Mbed TLS, libcurl, the DejaVu fonts and the other libraries in
-`subprojects/` are also fetched this way when a build asks for them or
-the system lacks them. GTK, Cairo, Pango,
-GObject and GLib are not used. GLib's development files are needed only
-to run nscore's tests against GLib (`meson test --suite nscore`), which
-are skipped without them.
-[THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md) has each licence.
+| `weststar-<version>-windows-x64-setup.exe` | Windows 10 and 11: an installer for the current user, no administrator rights needed |
+| `weststar-<version>-windows-x64.zip` | Windows 10 and 11, without installing |
+| `weststar-<version>-windows-xp-i686.zip` | Windows XP and later, 32-bit |
+| `weststar-<version>-amd64.deb` | Ubuntu 26.04 and later: `sudo apt install ./weststar-<version>-amd64.deb` |
+| `weststar-<version>-x86_64.AppImage` | other Linux on x86-64 with a glibc as new as Ubuntu 26.04's: make it executable and run it |
+| `weststar-<version>-linux-x86_64.tar.gz` | Linux on x86-64 with SDL 3 installed, to unpack and run in place |
 
 ## Building
 
-Weststar builds with meson and ninja. On Debian/Ubuntu:
+Weststar builds with meson and ninja. On Debian or Ubuntu:
 
 ```sh
 sudo apt install build-essential pkg-config meson ninja-build \
@@ -173,79 +51,57 @@ meson compile -C builddir
 ./builddir/src/sdl/weststar https://example.org
 ```
 
-On Windows, Weststar builds in an MSYS2 UCRT64 shell with the same
-commands and the binary is `builddir/src/sdl/weststar.exe`;
-[docs/building.md](docs/building.md#windows-msys2) lists the packages and
-how to bundle the DLLs it needs to run outside MSYS2. The release bundle
-(`scripts/windows-ucrt64.ini`) builds HarfBuzz and FreeType from their
-subprojects and finds fonts with nsfc, so it ships no GLib DLL; it has no
-spell checking, as Enchant is built on GLib.
+On Windows, use the same commands in an MSYS2 UCRT64 shell. Systems
+without SDL3 can build against SDL2 with `-Dsdl=sdl2`.
+[docs/building.md](docs/building.md) has the packages for each system,
+every build option (including the ones for small and old systems) and how
+releases are made. `meson test -C builddir` runs the tests.
 
-SDL3 3.2 or newer is the default; GTK is not needed. Distributions
-without an SDL3 package (Ubuntu 24.04, Debian 12) can build SDL3 from the
-[SDL release tarball](https://github.com/libsdl-org/SDL/releases) with
-CMake, or build Weststar against SDL2 with `meson setup -Dsdl=sdl2`.
+## Using it
 
-Options for smaller and older systems:
+Keyboard: Ctrl+L address bar, Ctrl+F find, Alt+Left / Alt+Right back and
+forward, F5 reload, Ctrl+D bookmark, Ctrl+H history, Ctrl+S save the page,
+Ctrl+N new window, Ctrl+W close, Ctrl+= / Ctrl+- / Ctrl+0 zoom, F11 full
+screen.
 
-| Option | Effect |
-|--------|--------|
-| `-Dsdl=sdl2` | builds against SDL2 instead of SDL3 |
-| `-Dcrypto=mbedtls` | Web Crypto without OpenSSL |
-| `-Dfontconfig=disabled` | fonts are found by nsfc, with DejaVu compiled in |
-| `-Dca_bundle=<file>` | compiles the certificates in that file into the browser |
-
-The Windows XP build uses all of them. It is one 32-bit `weststar.exe`,
-built in MSYS2's MINGW32 environment with
-`--native-file scripts/winxp-i686.ini`, with every library linked in
-statically. CI builds it and checks that it imports only what XP SP3
-has. It has been started on ReactOS 0.4.16, the open-source clone of
-Windows XP, at 800x600, which turned up several fixes; it has not been
-run on Windows XP itself yet.
-
-[docs/building.md](docs/building.md) has the commands and every option.
-
-## The window
-
-The SDL shell (`src/sdl/`) opens one SDL window per browser window. The
-page is rendered on the engine thread and uploaded to an SDL texture;
-when the engine reports damaged rectangles, only those are uploaded.
-Fixed boxes, and elements whose animations change only `transform` and
-`opacity`, are each painted once into a layer of their own. SDL draws
-these layers over the page every frame, so scrolling and these
-animations repaint nothing. `NS_LAYERS=0` turns layers off. The chrome is
-built every frame with [Nuklear](https://github.com/Immediate-Mode-UI/Nuklear),
-an immediate-mode GUI library: back, forward, reload/stop, home, the
-address bar, a bookmark star and a menu; a find bar (Ctrl+F), a context
-menu, and a status bubble for hovered links and messages. Nuklear's draw
-commands are rendered by `src/gfx/`, Weststar's own 2D rasterizer, with
-text from the engine's own text stack, so the chrome shows any script the
-page can.
-
-Keyboard: Ctrl+L / F6 address bar, Ctrl+F find, F3 / Ctrl+G next match,
-Alt+Left / Alt+Right back and forward, F5 / Ctrl+R reload, Ctrl+D
-bookmark, Ctrl+H history, Ctrl+S save the page, Ctrl+N new window, Ctrl+W
-close, Ctrl+Q quit, Ctrl+= / Ctrl+- / Ctrl+0 zoom, F11 full screen.
-
-Headless mode needs no display. It is Northstar's, without PDF export
-(`weststar --help` lists the options):
+Headless mode needs no display (`weststar --help` lists the options):
 
 ```sh
-./builddir/src/sdl/weststar --headless --dump=text https://example.org
-./builddir/src/sdl/weststar --headless --dump=png:page.png https://example.org
+weststar --headless --dump=text https://example.org
+weststar --headless --dump=png:page.png https://example.org
 ```
 
-## Relationship to Northstar
+## Not there yet
 
-Weststar keeps Northstar's internal names (`ns_` prefixes, file names such
-as `libnorthstar.c`) so that fixes to the shared engine can be carried
-between the two trees. User-visible names, the executable (`weststar`)
-and the profile directories are Weststar's own (`~/.config/weststar`,
-`~/.local/share/weststar` and `~/.cache/weststar` on Linux; folders named
-`weststar` under the user's local application data on Windows), so the
-two browsers can be installed side by side.
+- Tabs: each page opens in a window of its own.
+- Printing and PDF export.
+- Developer tools, address-bar suggestions and a downloads list.
+- WebGPU (WebGL 1 and 2 are there) and live camera pictures.
+- An Amiga build.
 
-The other browsers of the same family are
+## How it is made
+
+About 305,000 lines of C, of which the page engine in `src/` is 234,000.
+Weststar's own parts, in place of GTK, Cairo, Pango and GLib:
+
+- `src/sdl/`: the window, the toolbar (drawn with
+  [Nuklear](https://github.com/Immediate-Mode-UI/Nuklear)) and the page view
+- `src/gfx/`: the 2D rasterizer
+- `src/text/`: text layout on HarfBuzz, FriBidi and FreeType
+- `src/core/`: the core library in GLib's place
+- `src/plat/`: threads, files, the event loop and crypto over SDL
+- `src/fc/`: finds fonts where fontconfig is missing
+
+[docs/architecture.md](docs/architecture.md) describes how they fit
+together, [docs/porting-to-sdl.md](docs/porting-to-sdl.md) how the port
+was done, and [docs/security-model.md](docs/security-model.md) how it defends
+against hostile pages. The libraries it uses, and their licences, are in
+[THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md).
+
+Weststar keeps Northstar's internal names (`ns_` prefixes,
+`libnorthstar.c`) so that engine fixes carry between the two, but has its
+own executable and profile folders, so both can be installed side by side.
+The other browsers of the family are
 [Nordstjernen Sol](https://github.com/nordstjernen-web/nordstjernen-sol-browser),
 [Northstar](https://github.com/nordstjernen-web/northstar-web-browser) and
 [Southstar](https://github.com/nordstjernen-web/southstar-browser).

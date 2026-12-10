@@ -660,8 +660,7 @@ run_action(NsWindow *w, int action)
         }
         break;
     case ACT_PRINT:
-        set_note(w, ns_i18n("Printing is not available yet; "
-                            "use --headless --export=pdf:FILE"));
+        set_note(w, ns_i18n("Printing is not available yet"));
         break;
     case ACT_DEVTOOLS:
         set_note(w, ns_i18n("Developer tools are not available yet"));
