@@ -1,7 +1,7 @@
 project(
   'weststar',
   'c',
-  version: '1.0.2',
+  version: '1.0.3-dev',
   license: 'GPL-3.0-or-later',
   license_files: ['LICENSE', 'THIRD-PARTY-LICENSES.md'],
   default_options: {
