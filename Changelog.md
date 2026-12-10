@@ -2,7 +2,7 @@ Changelog:
 =========
 Significant changes in each release:
 
-Weststar SDL Browser 1.0.1:
+Weststar SDL Browser 1.0.2:
 ===========================
 * The crash watchdog is gone. Like Chrome and Firefox, Weststar now runs
   with the browser as the top process and no longer restarts itself or
@@ -18,6 +18,12 @@ Weststar SDL Browser 1.0.1:
   `NS_NO_WATCHDOG` and the `watchdog_enabled` setting, which old
   configuration files may still carry and which is ignored. The note
   needs no process API, so SDL2 builds show it too.
+* Pages show sooner. A load no longer waits three 16 ms ticks after the
+  page goes quiet before its first frame: once the ready work is run and
+  nothing is animating, the frame goes out at once, about 50 ms earlier.
+
+Weststar SDL Browser 1.0.1:
+===========================
 * WebGL 1 and 2 are back: `canvas.getContext("webgl")` and `"webgl2"`
   draw through an offscreen OpenGL context, as in Northstar, with every
   shader checked by glslang before the driver sees it. Built where
@@ -71,9 +77,6 @@ Weststar SDL Browser 1.0.1:
   chrome does not use), and the Public Suffix List of 2026-12-05.
 * Build: zstd 1.6.0 is built with WrapDB's port, which now exists; the
   copy in `subprojects/packagefiles/zstd` is gone.
-* Pages show sooner. A load no longer waits three 16 ms ticks after the
-  page goes quiet before its first frame: once the ready work is run and
-  nothing is animating, the frame goes out at once, about 50 ms earlier.
 
 Weststar SDL Browser 1.0.0:
 ===========================

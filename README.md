@@ -19,7 +19,7 @@ The aim is a browser
 that runs wherever SDL does, including the Amiga family (AmigaOS 4,
 MorphOS, AROS).
 
-The current version is 1.0.1. It is licensed under the GNU General Public
+The current version is 1.0.2. It is licensed under the GNU General Public
 License, version 3 or later.
 
 ![Weststar 1.0.1 on Windows 11, playing a YouTube video](docs/screenshot.png)
